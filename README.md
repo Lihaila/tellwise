@@ -1,15 +1,53 @@
 <p align="center">
-  <img src="assets/tellwise-logo.png" alt="Tellwise" width="128">
+  <a href="https://lihaila.com/en/tellwise"><img src="assets/tellwise-card.png" alt="Tellwise: talk to your Mac, it clicks. The free, open-source alternative to Skydive. Live voice chat, any AI model, 10 languages." width="760"></a>
 </p>
 
 <h1 align="center">Tellwise</h1>
 
-<p align="center"><b>Tell your Mac what to do. It clicks.</b></p>
+<p align="center"><b>Talk to your Mac. It listens, watches and clicks.</b></p>
+
+<p align="center">A free, open-source alternative to OpenAI's Skydive: live voice control of your Mac,<br>with the AI model you choose, in 10 languages. No subscription, no region lock.</p>
 
 <p align="center">
+  <a href="https://lihaila.com/en/tellwise"><b>Download for macOS</b></a> ·
+  <a href="https://github.com/Lihaila/tellwise/releases/latest">Releases</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#try-it-in-60-seconds">Build from source</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Lihaila/tellwise/releases/latest"><img src="https://img.shields.io/github/v/release/Lihaila/tellwise" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple" alt="macOS 14 or later">
+  <img src="https://img.shields.io/badge/Apple%20silicon-notarized-success" alt="Apple silicon, notarized">
 </p>
+
+## Quick start
+
+1. **Download** `Tellwise-1.0.0.dmg` from [lihaila.com](https://lihaila.com/en/tellwise) or [Releases](https://github.com/Lihaila/tellwise/releases/latest), drag Tellwise into Applications and open it. It is signed and notarized by Apple, and Python is bundled inside: nothing else to install. macOS 14 or later, Apple silicon.
+2. **Allow** Microphone, Screen Recording and Accessibility. Setup walks you through each; reopen Tellwise after turning on Screen Recording.
+3. **Pick a model** and paste its API key (kept in your login Keychain), or choose a model running on your Mac. *Demo* needs no key and never clicks anything.
+4. **Talk.** Click the menu bar icon and turn on **Continuous voice**, then just speak. Prefer push to talk? Hold **Right ⌥**, speak, let go. You can also type.
+
+Start in **Dry-run** to see where it would click, then switch to **Background** (works inside the app, your pointer stays put) or **Drive** (your real mouse and keyboard). Press **Esc twice** to stop at any time.
+
+## What you can say
+
+- "Open my downloads" · "Close the browser" · "Open Bluetooth settings"
+- "Rename the Q4 deck in Finder to Q4 final"
+- "Find the Kitehouse invoice in Mail"
+- "打开微信" · 「Chromeを開いて」 · "크롬 닫아줘" · "Öffne die Systemeinstellungen"
+
+Opening and quitting apps, folders, Settings panes and websites happens instantly, in any of the supported languages, without waiting on a model. Everything else is planned on a live view of your screen.
+
+## Live voice, with any model
+
+| Your model | Continuous voice |
+|---|---|
+| **Gemini Live** or **OpenAI Realtime** | A realtime session: it acts while you are still speaking, answers out loud, and you can cut in to change course. |
+| **Any other provider**: Qwen, Anthropic, DeepSeek, Kimi, GLM, Doubao, OpenRouter or a local model | Hands-free: it keeps listening, acts each time you finish a request, and replies in an on-screen bubble. |
+
+Either way there is no key to hold, and the same safety rules apply: dry-run, confirmation before sending, deleting or paying, and Esc twice.
 
 > Tellwise is built on [Freefall](https://github.com/walidboulanouar/freefall) by Walid Boulanouar and the Freefall contributors (MIT).
 > It adds a self-contained app build (Python brain embedded in `Tellwise.app`, no repo or venv needed), a DMG, and its own name and icon.
@@ -21,7 +59,7 @@ The app UI is in English, 简体中文, 繁體中文, 日本語, 한국어, Espa
 
 ## Voice
 
-Hold the talk key (⌃Space, or ⌃⇧Space where macOS uses ⌃Space to switch input sources; change it in Settings > Shortcuts) and speak in any language; the model answers in the language you used. Speech to text is picked for you:
+Turn on **Continuous voice** in the popover, or hold the talk key (**Right ⌥** by default; change it in Settings > Shortcuts), and speak in any language; the model answers in the language you used. Speech to text is picked for you:
 
 - **Your provider's transcriber** when you have a key for one: Qwen (`qwen3-asr-flash`), OpenAI (`gpt-4o-mini-transcribe`), Gemini or GLM (`glm-asr-2512`). The planner's own vendor comes first; other models (Kimi, Doubao, DeepSeek, Anthropic) borrow any of these keys. These detect the language you speak.
 - **Apple speech recognition** with a local model or no transcriber key: offline on the Mac when the language is installed for dictation, otherwise Apple's speech service (no key). *This Mac only* in Settings > Voice keeps it strictly offline. It needs the language up front: the Mac's language, or the one you pick in Settings > Voice.
@@ -134,7 +172,7 @@ Live mode keeps one realtime multimodal model connected: it hears you continuous
 - **Privacy.** With a target app set, only that app is captured and read: accessibility lookups read the target app only, password field values are never read, and anything outside the target app's windows is masked out of the frames.
 - **Providers.** `live_provider` in `freefall.toml`: `gemini-live:<model>` (default) or `openai-realtime:<model>`. `qwen:<model>` (Qwen Omni realtime) is experimental and untested: the CLI can use it, the app never offers it. `fake:fixture` runs offline for tests.
 
-Turn it on with **Live** in the app's popover, or headless with `app/build/freefall-client connect --target-app FixtureApp --mode background --live`. `freefall bench live` compares Live mode with the planner loop on `FixtureApp`.
+Turn it on with **Continuous voice** in the app's popover (with a provider that has no realtime model, the app runs the hands-free variant described in [Live voice, with any model](#live-voice-with-any-model)), or headless with `app/build/freefall-client connect --target-app FixtureApp --mode background --live`. `freefall bench live` compares Live mode with the planner loop on `FixtureApp`.
 
 Live mode is a preview. Results with real models are still being measured, and the OpenAI Realtime backend has not been run against the live API yet.
 
@@ -170,7 +208,7 @@ Hold the talk key (see Settings > Shortcuts) to talk, or type in the popover.
 |---|---|
 | Screen Recording | frames for the model |
 | Accessibility | pressing buttons, focusing fields and inserting text; posting input; noticing when you touch the mouse or keyboard |
-| Microphone | push to talk, open only while ⌃Space is held |
+| Microphone | open only while you hold the talk key or Continuous voice is on |
 | Input Monitoring | only if macOS refuses the listen-only input tap without it |
 
 **Three modes.** Pick one in the popover.
@@ -306,7 +344,7 @@ Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 
 **Where do my keys go?** The app keeps them in your login Keychain and passes them to the brain it starts, as environment variables of that one process. The command line reads them from your environment. They are never written to files or logs.
 
-**What leaves my Mac?** Screen frames, and your voice while you hold ⌃Space, go to the model provider you picked and nowhere else. There is no telemetry. Pick a local model if nothing should leave the machine.
+**What leaves my Mac?** Screen frames, and your voice while you hold the talk key or Continuous voice is on, go to the model provider you picked and nowhere else. There is no telemetry. Pick a local model if nothing should leave the machine.
 
 **Will it take over my mouse?** Only in Drive mode, which you have to allow in Settings. Dry-run posts nothing, and Background acts inside the target app while your pointer stays put. Esc twice stops everything in every mode.
 
