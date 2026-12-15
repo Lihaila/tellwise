@@ -31,6 +31,7 @@ make_app() {
   cp "$plist" "$app/Contents/Info.plist"
   printf 'APPL????' > "$app/Contents/PkgInfo"
   [ "$name" = Tellwise ] && cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+  [ "$name" = Tellwise ] && cp -R Resources/Localizations/*.lproj "$app/Contents/Resources/"
   if [ -n "$SIGN_ID" ]; then
     codesign --force --options runtime --timestamp --entitlements "$ents" --sign "$SIGN_ID" "$app"
   else

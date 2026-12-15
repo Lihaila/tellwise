@@ -41,6 +41,8 @@ public enum BrainLaunch {
                  defaultModel: "glm-4.6v", keyHint: "Zhipu AI (智谱): open.bigmodel.cn"),
         Provider(name: "Doubao", vendor: "doubao", keyAccount: "ARK_API_KEY",
                  defaultModel: "doubao-seed-2-0-lite-260215", keyHint: "Volcengine Ark (火山方舟): console.volcengine.com/ark"),
+        Provider(name: "DeepSeek", vendor: "deepseek", keyAccount: "DEEPSEEK_API_KEY",
+                 defaultModel: "deepseek-flash", keyHint: "DeepSeek (深度求索): platform.deepseek.com. Use a model that accepts images"),
         Provider(name: "Local", vendor: "ollama", keyAccount: nil,
                  defaultModel: "qwen2.5vl:7b", keyHint: "Runs on this Mac with Ollama, no key needed"),
         Provider(name: "Demo", vendor: "fake", keyAccount: nil,

@@ -32,12 +32,12 @@ struct PopoverView: View {
 
     var statusText: (String, Color) {
         switch state.status {
-        case .off: return ("Not connected", P.ink3)
-        case .connecting: return ("Connecting", P.hold)
-        case .unreachable: return ("Not reachable", P.cutaway)
+        case .off: return (L("Not connected"), P.ink3)
+        case .connecting: return (L("Connecting"), P.hold)
+        case .unreachable: return (L("Not reachable"), P.cutaway)
         case .connected:
             let s = state.label
-            return s == .idle ? ("Ready", P.landed) : (s.word, s.dot)
+            return s == .idle ? (L("Ready"), P.landed) : (s.word, s.dot)
         }
     }
 
@@ -110,7 +110,7 @@ struct PopoverView: View {
             Circle().fill(state.live ? P.canopy : P.ink3).frame(width: 6, height: 6)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Live").font(T.label).foregroundStyle(P.ink)
-                Text(state.live ? (state.liveDetail ?? "Listening and watching") : "Talk while it watches and acts")
+                Text(state.live ? (state.liveDetail ?? L("Listening and watching")) : L("Talk while it watches and acts"))
                     .font(T.caption).foregroundStyle(P.ink2).lineLimit(1)
             }
             Spacer()
@@ -125,7 +125,7 @@ struct PopoverView: View {
             liveToggle.padding(.bottom, 3)
             ModeSegments(mode: $state.mode, driveAllowed: state.driveConsent)
             Text(BrainLaunch.provider(named: state.provider).scripted
-                 ? "The Demo model always runs as a dry run: it plans and clicks nothing."
+                 ? L("The Demo model always runs as a dry run: it plans and clicks nothing.")
                  : state.mode.note).font(T.callout).foregroundStyle(P.ink2)
                 .animation(Theme.Motion.snappy, value: state.mode)
         }

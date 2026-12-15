@@ -54,7 +54,7 @@ struct ModeSegments: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(disabled ? "Turn on Allow Drive mode in Settings first" : m.note)
+                .help(disabled ? L("Turn on Allow Drive mode in Settings first") : m.note)
                 .accessibilityLabel(m.title)
                 .accessibilityAddTraits(mode == m ? .isSelected : [])
             }
@@ -68,16 +68,16 @@ struct ModeSegments: View {
 extension InputMode {
     var title: String {
         switch self {
-        case .dryRun: return "Dry-run"
-        case .background: return "Background"
-        case .drive: return "Drive"
+        case .dryRun: return L("Dry-run")
+        case .background: return L("Background")
+        case .drive: return L("Drive")
         }
     }
     var note: String {
         switch self {
-        case .dryRun: return "Shows what it would do. Nothing is clicked."
-        case .background: return "Works inside the target app. Your pointer stays put."
-        case .drive: return "Uses your real mouse and keyboard. Move to take over."
+        case .dryRun: return L("Shows what it would do. Nothing is clicked.")
+        case .background: return L("Works inside the target app. Your pointer stays put.")
+        case .drive: return L("Uses your real mouse and keyboard. Move to take over.")
         }
     }
 }
@@ -111,7 +111,7 @@ struct StepGlyph: View {
 }
 
 struct SectionHeader: View {
-    let text: String
+    let text: LocalizedStringKey
     var trailing: AnyView? = nil
     var body: some View {
         HStack {
@@ -176,8 +176,8 @@ struct CanopySwitch: ToggleStyle {
 }
 
 struct FormHeader: View {
-    let text: String
-    init(_ text: String) { self.text = text }
+    let text: LocalizedStringKey
+    init(_ text: LocalizedStringKey) { self.text = text }
     var body: some View { Text(text).font(T.caption).foregroundStyle(P.ink3) }
 }
 

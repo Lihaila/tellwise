@@ -27,7 +27,7 @@ struct SettingsView: View {
         NavigationSplitView {
             List(Pane.allCases, selection: $pane) { p in
                 Label {
-                    Text(p.rawValue).font(T.body)
+                    Text(L(dynamic: p.rawValue)).font(T.body)
                 } icon: {
                     Image(systemName: p.icon.0).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white)
                         .frame(width: 20, height: 20)
@@ -51,7 +51,7 @@ struct SettingsView: View {
             .formStyle(.grouped)
             .toggleStyle(CanopySwitch())
             .safeAreaInset(edge: .top, spacing: 0) {
-                Text((pane ?? .general).rawValue).font(T.title).foregroundStyle(P.ink)
+                Text(L(dynamic: (pane ?? .general).rawValue)).font(T.title).foregroundStyle(P.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20).padding(.top, 14)
             }
@@ -138,10 +138,10 @@ struct SettingsView: View {
     var statusDot: some View {
         let (text, color): (String, Color) = {
             switch state.status {
-            case .connected: return ("Connected", P.landed)
-            case .connecting: return ("Connecting", P.hold)
-            case .unreachable: return ("Not reachable", P.cutaway)
-            case .off: return ("Not connected", P.ink3)
+            case .connected: return (L("Connected"), P.landed)
+            case .connecting: return (L("Connecting"), P.hold)
+            case .unreachable: return (L("Not reachable"), P.cutaway)
+            case .off: return (L("Not connected"), P.ink3)
             }
         }()
         return HStack(spacing: 5) {
@@ -209,7 +209,7 @@ struct SettingsView: View {
         }
     }
 
-    func permissionRow(_ name: String, _ ok: Bool, _ pane: String) -> some View {
+    func permissionRow(_ name: LocalizedStringKey, _ ok: Bool, _ pane: String) -> some View {
         LabeledContent(name) {
             HStack {
                 Image(systemName: ok ? "checkmark.circle.fill" : "circle").foregroundStyle(ok ? P.landed : P.ink3)

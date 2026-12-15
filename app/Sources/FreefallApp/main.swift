@@ -38,7 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         state.overlay.show()
         labelObserver = state.$label.sink { [weak self] s in
             self?.statusItem?.button?.image = StatusIcon.image(running: s != .idle)
-            self?.statusItem?.button?.setAccessibilityLabel(s == .idle ? "Tellwise" : "Tellwise, \(s.word)")
+            self?.statusItem?.button?.setAccessibilityLabel(s == .idle ? "Tellwise" : L("Tellwise, \(s.word)"))
         }
 
         hotkey = Hotkey(keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey),
@@ -87,11 +87,11 @@ enum AppWindows {
             style.insert(.fullSizeContentView)
         case "settings":
             view = AnyView(SettingsView(state: state))
-            title = "Settings"
+            title = L("Settings")
             style.insert(.fullSizeContentView)
         case "history":
             view = AnyView(HistoryView(state: state))
-            title = "History"
+            title = L("History")
             style.insert(.fullSizeContentView)
         default:
             view = AnyView(PopoverView(state: state).background(.regularMaterial))

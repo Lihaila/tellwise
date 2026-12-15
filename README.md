@@ -15,6 +15,10 @@
 > It adds a self-contained app build (Python brain embedded in `Tellwise.app`, no repo or venv needed), a DMG, and its own name and icon.
 > The Python engine keeps its upstream name, `freefall`, so the CLI commands below are unchanged.
 
+## Languages
+
+The app UI is in English, 简体中文, 繁體中文, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский and Italiano. It follows the macOS language, or the per-app language in System Settings > General > Language & Region. Strings live in `app/Resources/Localizations/<lang>.lproj/`; the keys are the English text. Task steps and replies written by the model are not translated yet.
+
 ## Standalone app (no Python setup)
 
 ```bash
@@ -243,9 +247,10 @@ Run `freefall serve` with the app connected and the MCP server drives the app th
 | `kimi:<model>` | Kimi on Moonshot AI (月之暗面), e.g. `kimi:kimi-k2.6`; key `MOONSHOT_API_KEY` |
 | `glm:<model>` | GLM on Zhipu AI (智谱), e.g. `glm:glm-4.6v`; key `ZHIPUAI_API_KEY` |
 | `doubao:<model>` | Doubao on Volcengine Ark (火山方舟), e.g. `doubao:doubao-seed-2-0-lite-260215`; key `ARK_API_KEY` |
+| `deepseek:<model>` | DeepSeek (深度求索), e.g. `deepseek:deepseek-flash` (image input since V4 Flash); key `DEEPSEEK_API_KEY` |
 | `ollama:<model>`, `lmstudio:<model>`, `vllm:<model>`, `openai-compatible:<model>` | local or self-hosted servers |
 
-The Chinese endpoints default to mainland China. Override one with `FREEFALL_<VENDOR>_BASE_URL`, for example `FREEFALL_QWEN_BASE_URL=https://dashscope-intl.aliyuncs.com/compatible-mode/v1` or `FREEFALL_KIMI_BASE_URL=https://api.moonshot.ai/v1`. The planner needs a vision model, so DeepSeek (text only) is not listed. Use a vision model ID, not a text-only one.
+The Chinese endpoints default to mainland China. Override one with `FREEFALL_<VENDOR>_BASE_URL`, for example `FREEFALL_QWEN_BASE_URL=https://dashscope-intl.aliyuncs.com/compatible-mode/v1` or `FREEFALL_KIMI_BASE_URL=https://api.moonshot.ai/v1`. The planner needs a model that accepts images, so pick a vision model ID, not a text-only one.
 
 Decision models (`--decider`): `openai:gpt-6-luna` (OpenAI Decisions API), `structured:<provider string>` (JSON answers from any provider above), `jev` (TypeSafe), `local` (offline heuristics, used when no key is set).
 

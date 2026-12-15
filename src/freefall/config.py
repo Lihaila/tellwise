@@ -29,6 +29,7 @@ DEFAULT_KEY_ENVS: dict[str, list[str]] = {
     "kimi": ["MOONSHOT_API_KEY"],
     "glm": ["ZHIPUAI_API_KEY", "ZAI_API_KEY"],
     "doubao": ["ARK_API_KEY"],
+    "deepseek": ["DEEPSEEK_API_KEY"],
     # Bearer key of a dexter-server started with DEXTER_SERVER_KEY (optional).
     "dexter": ["FREEFALL_DEXTER_KEY"],
 }
@@ -49,6 +50,7 @@ DEFAULT_BASE_URLS: dict[str, str] = {
     "kimi": "https://api.moonshot.cn/v1",
     "glm": "https://open.bigmodel.cn/api/paas/v4",
     "doubao": "https://ark.cn-beijing.volces.com/api/v3",
+    "deepseek": "https://api.deepseek.com/v1",
 }
 
 FREEFALL_ENVS = {

@@ -1,0 +1,4 @@
+"NSScreenCaptureUsageDescription" = "O Tellwise olha sua tela para ver sobre o que você está perguntando e conferir o próprio trabalho.";
+"NSMicrophoneUsageDescription" = "O Tellwise ouve enquanto você segura a tecla de falar, para você pedir coisas com a voz.";
+"NSAppleEventsUsageDescription" = "O Tellwise usa Apple Events para controlar apps no seu Mac quando você pede.";
+"NSAccessibilityUsageDescription" = "O Tellwise usa a Acessibilidade para pressionar botões e digitar em apps por você, e para parar assim que você tocar no mouse ou no teclado.";

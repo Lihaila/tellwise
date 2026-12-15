@@ -1,0 +1,4 @@
+"NSScreenCaptureUsageDescription" = "Tellwise sieht sich deinen Bildschirm an, um zu verstehen, wonach du fragst, und seine eigene Arbeit zu prüfen.";
+"NSMicrophoneUsageDescription" = "Tellwise hört zu, während du die Sprechtaste hältst, damit du per Stimme Aufgaben geben kannst.";
+"NSAppleEventsUsageDescription" = "Tellwise steuert mit Apple-Events Apps auf deinem Mac, wenn du darum bittest.";
+"NSAccessibilityUsageDescription" = "Tellwise nutzt die Bedienungshilfen, um für dich Tasten zu drücken und in Apps zu tippen, und stoppt, sobald du Maus oder Tastatur berührst.";

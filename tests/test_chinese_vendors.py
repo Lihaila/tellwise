@@ -1,4 +1,4 @@
-"""Qwen, Kimi, GLM and Doubao resolve to OpenAI-compatible endpoints."""
+"""Qwen, Kimi, GLM, Doubao and DeepSeek resolve to OpenAI-compatible endpoints."""
 import pytest
 
 from freefall.commands import NORM1000, PIXELS, model_space
@@ -11,6 +11,7 @@ from freefall.providers import get_provider
     ("kimi:kimi-k2.6", "MOONSHOT_API_KEY", "api.moonshot.cn"),
     ("glm:glm-4.6v", "ZHIPUAI_API_KEY", "open.bigmodel.cn"),
     ("doubao:doubao-seed-2-0-lite-260215", "ARK_API_KEY", "ark.cn-beijing.volces.com"),
+    ("deepseek:deepseek-flash", "DEEPSEEK_API_KEY", "api.deepseek.com"),
 ])
 def test_vendor_endpoint_and_key(monkeypatch, spec, env, host):
     monkeypatch.setenv(env, "k-test")

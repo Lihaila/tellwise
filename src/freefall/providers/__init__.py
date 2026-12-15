@@ -32,6 +32,7 @@ VENDORS: dict[str, str] = {
     "kimi": "openai_compatible",
     "glm": "openai_compatible",
     "doubao": "openai_compatible",
+    "deepseek": "openai_compatible",
     "fake": "fake",
 }
 

@@ -1,3 +1,4 @@
+import FreefallCore
 import FreefallClient
 import SwiftUI
 
@@ -18,7 +19,7 @@ struct HistoryView: View {
         for t in filtered {
             if cal.isDateInToday(t.started) { today.append(t) } else if cal.isDateInYesterday(t.started) { yesterday.append(t) } else { earlier.append(t) }
         }
-        return [("Today", today), ("Yesterday", yesterday), ("Earlier", earlier)].filter { !$0.1.isEmpty }
+        return [(L("Today"), today), (L("Yesterday"), yesterday), (L("Earlier"), earlier)].filter { !$0.1.isEmpty }
     }
 
     var body: some View {
@@ -101,14 +102,16 @@ struct HistoryView: View {
 
     func meta(_ t: TaskRecord, waited: Double) -> String {
         let cal = Calendar.current
-        let day = cal.isDateInToday(t.started) ? "Today" : cal.isDateInYesterday(t.started) ? "Yesterday"
+        let day = cal.isDateInToday(t.started) ? L("Today") : cal.isDateInYesterday(t.started) ? L("Yesterday")
             : t.started.formatted(.dateTime.day().month(.abbreviated))
-        var s = "\(day) \(t.started.formatted(date: .omitted, time: .shortened)) · \(t.mode.capitalized) · \(t.steps.count) actions · \(String(format: "%.1f s", t.duration))"
-        if waited > 0 { s += String(format: ", %.1f s of it waiting for you", waited / 1000) }
+        let when = t.started.formatted(date: .omitted, time: .shortened)
+        let secs = String(format: "%.1f", t.duration)
+        var s = "\(day) \(when) · \(L(dynamic: t.mode.capitalized)) · " + L("\(t.steps.count) actions") + " · " + L("\(secs) s")
+        if waited > 0 { let w = String(format: "%.1f", waited / 1000); s += L(", \(w) s of it waiting for you") }
         return s
     }
 
-    static let clockNames = ["See", "Send", "Think", "Act", "App", "Check"]
+    static let clockNames = [L("See"), L("Send"), L("Think"), L("Act"), L("App"), L("Check")]
     static let clockColors: [Color] = [P.ink3, P.ink3.opacity(0.5), P.canopy, P.canopyHi.opacity(0.6), P.sky, P.sky.opacity(0.45)]
 
     var legend: some View {
@@ -157,7 +160,7 @@ struct HistoryView: View {
                 }
                 .frame(width: width, height: 10, alignment: .leading)
                 if let waited = s.waitedMs, waited > 0 {
-                    Text(String(format: "waited %.1f s for you", waited / 1000)).font(.system(size: 9.5)).foregroundStyle(P.hold)
+                    Text(L("waited \(String(format: "%.1f", waited / 1000)) s for you")).font(.system(size: 9.5)).foregroundStyle(P.hold)
                 }
             }
             .help(zip(Self.clockNames, values).map { "\($0) \(Int($1)) ms" }.joined(separator: "  "))

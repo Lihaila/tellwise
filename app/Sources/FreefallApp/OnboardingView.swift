@@ -9,7 +9,14 @@ struct OnboardingView: View {
 
     @ObservedObject var state: AppState
     @StateObject var perms = PermissionsModel()
-    @State var page: Page = .microphone
+    /// Resumes on the page saved by `reopen()`, since Screen Recording only
+    /// takes effect after the app restarts.
+    @State var page: Page = {
+        let d = UserDefaults.standard
+        defer { d.removeObject(forKey: "onboardingResumePage") }
+        return Page(rawValue: d.integer(forKey: "onboardingResumePage")) ?? .microphone
+    }()
+    @State var askedScreen = false
     @State var replied = false
     @State var keyDraft = ""
     @State var keySaved = false
@@ -51,6 +58,16 @@ struct OnboardingView: View {
 
     var isPermissionPage: Bool { page.rawValue <= Page.accessibility.rawValue }
 
+    /// Quit and start again on this page.
+    func reopen() {
+        UserDefaults.standard.set(page.rawValue, forKey: "onboardingResumePage")
+        let relaunch = Process()
+        relaunch.executableURL = URL(fileURLWithPath: "/bin/sh")
+        relaunch.arguments = ["-c", "sleep 0.8; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+        try? relaunch.run()
+        NSApp.terminate(nil)
+    }
+
     func next() {
         if let n = Page(rawValue: page.rawValue + 1) { page = n }
     }
@@ -70,7 +87,7 @@ struct OnboardingView: View {
         .accessibilityLabel("Step \(page.rawValue + 1) of \(Page.allCases.count)")
     }
 
-    struct Copy { let title, body, pane, waiting: String }
+    struct Copy { let title, body: LocalizedStringKey; let pane: String; let waiting: LocalizedStringKey }
     var copy: Copy {
         switch page {
         case .microphone:
@@ -119,7 +136,14 @@ struct OnboardingView: View {
             }
         } else {
             HStack(spacing: 10) {
-                Button("Allow") { PermissionsModel.request(c.pane) { perms.refresh() } }.buttonStyle(PrimaryButton())
+                if page == .screen && askedScreen && !granted {
+                    Button("Reopen Tellwise") { reopen() }.buttonStyle(PrimaryButton())
+                } else {
+                    Button("Allow") {
+                        if page == .screen { askedScreen = true }
+                        PermissionsModel.request(c.pane) { perms.refresh() }
+                    }.buttonStyle(PrimaryButton())
+                }
                 Button("Not now") { next() }.buttonStyle(SecondaryButton())
             }
             .padding(.bottom, 14)
@@ -129,7 +153,11 @@ struct OnboardingView: View {
                     Text("Done").font(T.callout).foregroundStyle(P.ink2)
                 } else {
                     ProgressView().controlSize(.mini)
-                    Text(c.waiting).font(T.callout).foregroundStyle(P.ink2)
+                    if page == .screen && askedScreen {
+                        Text("After you turn it on, reopen Tellwise so macOS applies it.").font(T.callout).foregroundStyle(P.ink2)
+                    } else {
+                        Text(c.waiting).font(T.callout).foregroundStyle(P.ink2)
+                    }
                 }
             }
         }
@@ -203,11 +231,11 @@ struct OnboardingView: View {
                 Text("Model: \(state.providerSpec)").font(T.callout).foregroundStyle(P.ink2).lineLimit(1)
             case .running:
                 ProgressView().controlSize(.mini)
-                Text(state.brainNote ?? (state.status == .connected ? "Planning on your screen" : "Connecting"))
+                Text(state.brainNote ?? (state.status == .connected ? L("Planning on your screen") : L("Connecting")))
                     .font(T.callout).foregroundStyle(P.ink2).lineLimit(1)
             case .done(let n, let said):
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(P.landed).font(.system(size: 12))
-                Text((said.isEmpty ? "" : "\u{201C}\(said)\u{201D}\n") + "Planned \(n) step\(n == 1 ? "" : "s"). Nothing was clicked or typed.")
+                Text((said.isEmpty ? "" : "\u{201C}\(said)\u{201D}\n") + (n == 1 ? L("Planned 1 step. Nothing was clicked or typed.") : L("Planned \(n) steps. Nothing was clicked or typed.")))
                     .font(T.callout).foregroundStyle(P.ink2).lineLimit(3)
             case .failed(let why):
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(P.cutaway).font(.system(size: 12))

@@ -127,7 +127,7 @@ final class AppState: ObservableObject {
     var missingKey: String? {
         let p = BrainLaunch.provider(named: provider)
         guard let account = p.keyAccount, !KeychainStore.has(account: account) else { return nil }
-        return "\(p.name) needs a key. Paste it in Settings > Models."
+        return L("\(p.name) needs a key. Paste it in Settings > Models.")
     }
 
     var current: TaskRecord? { tasks.first { $0.state == "active" } }
@@ -144,7 +144,7 @@ final class AppState: ObservableObject {
             openSession()
             return
         }
-        brainNote = brain.running ? nil : "Starting the brain"
+        brainNote = brain.running ? nil : L("Starting the brain")
         brain.ensure(brainURL: brainURL, providerSpec: providerSpec, keys: keychainKeys()) { [weak self] outcome in
             guard let self else { return }
             switch outcome {
@@ -152,7 +152,7 @@ final class AppState: ObservableObject {
                 self.brainNote = nil
                 self.openSession()
             case .alreadyRunning:
-                self.brainNote = self.brain.running ? nil : "Using the brain already running at \(self.brainURL)"
+                self.brainNote = self.brain.running ? nil : L("Using the brain already running at \(self.brainURL)")
                 self.openSession()
             case .failed(let why):
                 self.brainNote = why
@@ -245,7 +245,7 @@ final class AppState: ObservableObject {
     /// the picked model, or the scripted Demo model when no key is set.
     func runDemo() {
         if let missing = missingKey {
-            demo = .failed(missing + " Or go back and pick the Demo model.")
+            demo = .failed(missing + " " + L("Or go back and pick the Demo model."))
             return
         }
         demo = .running
@@ -263,7 +263,7 @@ final class AppState: ObservableObject {
         guard t.task_id == demoTaskID, t.state == "done" || t.state == "stopped" else { return }
         let planned = tasks.first { $0.id == t.task_id }?.steps.count ?? 0
         demo = t.state == "done" ? .done(planned: planned, said: demoSaid)
-            : .failed(t.notes?.last ?? "The dry run stopped before it finished.")
+            : .failed(t.notes?.last ?? L("The dry run stopped before it finished."))
         forcedMode = nil
         connect()
     }
@@ -288,11 +288,11 @@ final class AppState: ObservableObject {
             self.session?.sendAudio(c, seq: self.audioSeq)
         }
         do { try mic.start() } catch {
-            overlay.model.showError("Microphone unavailable")
+            overlay.model.showError(L("Microphone unavailable"))
             return
         }
         live = true
-        liveDetail = "Starting"
+        liveDetail = L("Starting")
         if let session, status == .connected { session.startLive(provider: LiveProviders.forApp(liveProvider)) } else if status != .connecting { connect() }
         overlay.model.set(state: .listening)
     }
@@ -323,7 +323,7 @@ final class AppState: ObservableObject {
             listening = true
             overlay.model.set(state: .listening)
         } catch {
-            overlay.model.showError("Microphone unavailable")
+            overlay.model.showError(L("Microphone unavailable"))
         }
     }
 
@@ -378,17 +378,17 @@ extension Step {
     static func words(for line: String) -> String {
         guard let c = CommandParser.parse(line)?.command else { return line }
         switch c {
-        case .type(let t): return "Typed \"\(t)\""
-        case .click: return "Clicked"
-        case .double: return "Double-clicked"
-        case .press(let k): return "Pressed \(k.joined(separator: "+"))"
-        case .scroll: return "Scrolled"
-        case .drag: return "Dragged"
-        case .move: return "Moved"
-        case .wait(let ms): return "Waited \(ms) ms"
-        case .say(let t): return "Said \"\(t)\""
-        case .done(let t): return t.isEmpty ? "Done" : t
-        case .inspect: return "Looked closer"
+        case .type(let t): return L("Typed \u{201C}\(t)\u{201D}")
+        case .click: return L("Clicked")
+        case .double: return L("Double-clicked")
+        case .press(let k): return L("Pressed \(k.joined(separator: "+"))")
+        case .scroll: return L("Scrolled")
+        case .drag: return L("Dragged")
+        case .move: return L("Moved")
+        case .wait(let ms): return L("Waited \(ms) ms")
+        case .say(let t): return L("Said \u{201C}\(t)\u{201D}")
+        case .done(let t): return t.isEmpty ? L("Done") : t
+        case .inspect: return L("Looked closer")
         default: return line
         }
     }

@@ -1,0 +1,4 @@
+"NSScreenCaptureUsageDescription" = "Tellwise 查看你的屏幕，以便理解你问的内容并核对自己的操作。";
+"NSMicrophoneUsageDescription" = "按住说话键时 Tellwise 会聆听，这样你可以用语音提出需求。";
+"NSAppleEventsUsageDescription" = "在你要求时，Tellwise 使用 Apple 事件控制 Mac 上的应用。";
+"NSAccessibilityUsageDescription" = "Tellwise 使用辅助功能替你点按钮、在应用中打字，并在你一碰鼠标或键盘时立即停下。";
