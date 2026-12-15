@@ -24,7 +24,7 @@
 
 ## Quick start
 
-1. **Download** `Tellwise-1.0.0.dmg` from [lihaila.com](https://lihaila.com/en/tellwise) or [Releases](https://github.com/Lihaila/tellwise/releases/latest), drag Tellwise into Applications and open it. It is signed and notarized by Apple, and Python is bundled inside: nothing else to install. macOS 14 or later, Apple silicon.
+1. **Download** the latest `Tellwise.dmg` from [lihaila.com](https://lihaila.com/en/tellwise) or [Releases](https://github.com/Lihaila/tellwise/releases/latest), drag Tellwise into Applications and open it. It is signed and notarized by Apple, and Python is bundled inside: nothing else to install. macOS 14 or later, Apple silicon.
 2. **Allow** Microphone, Screen Recording and Accessibility. Setup walks you through each; reopen Tellwise after turning on Screen Recording.
 3. **Pick a model** and paste its API key (kept in your login Keychain), or choose a model running on your Mac. *Demo* needs no key and never clicks anything.
 4. **Talk.** Click the menu bar icon and turn on **Continuous voice**, then just speak. Prefer push to talk? Hold **Right ⌥**, speak, let go. You can also type.
