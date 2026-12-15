@@ -235,6 +235,24 @@ struct SettingsView: View {
                 LabeledContent("Format") { Text("24 kHz mono, 40 ms chunks").font(T.mono).foregroundStyle(P.ink2) }
                 Text("The microphone opens only while you hold the talk keys.").font(T.callout).foregroundStyle(P.ink2)
             }
+            Section(header: FormHeader("Speech to text")) {
+                Picker("Transcribe with", selection: $state.voiceEngine) {
+                    Text("Automatic").tag("auto")
+                    Text("This Mac only").tag("mac")
+                }
+                Text(state.usesLocalVoice
+                     ? "Now: this Mac. Your voice is turned into text on the Mac and never leaves it."
+                     : "Now: your model provider. Voice is transcribed by the cloud service you have a key for, in whatever language you speak.")
+                    .font(T.callout).foregroundStyle(P.ink2)
+                Picker("Language on this Mac", selection: $state.voiceLocale) {
+                    Text("Same as the Mac").tag("")
+                    ForEach(LocalTranscriber.onDeviceLocales(), id: \.identifier) { loc in
+                        Text(Locale.current.localizedString(forIdentifier: loc.identifier) ?? loc.identifier).tag(loc.identifier)
+                    }
+                }
+                Text("Speech recognition on this Mac needs to know the language you speak. Local models always use it, so audio stays on the Mac.")
+                    .font(T.callout).foregroundStyle(P.ink2)
+            }
         }
     }
 

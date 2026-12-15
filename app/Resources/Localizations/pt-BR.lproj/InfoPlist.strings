@@ -2,3 +2,4 @@
 "NSMicrophoneUsageDescription" = "O Tellwise ouve enquanto você segura a tecla de falar, para você pedir coisas com a voz.";
 "NSAppleEventsUsageDescription" = "O Tellwise usa Apple Events para controlar apps no seu Mac quando você pede.";
 "NSAccessibilityUsageDescription" = "O Tellwise usa a Acessibilidade para pressionar botões e digitar em apps por você, e para parar assim que você tocar no mouse ou no teclado.";
+"NSSpeechRecognitionUsageDescription" = "Quando não há transcrição em nuvem configurada, o Tellwise transforma sua voz em texto neste Mac, e o áudio não sai dele.";

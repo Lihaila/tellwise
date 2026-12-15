@@ -2,3 +2,4 @@
 "NSMicrophoneUsageDescription" = "按住说话键时 Tellwise 会聆听，这样你可以用语音提出需求。";
 "NSAppleEventsUsageDescription" = "在你要求时，Tellwise 使用 Apple 事件控制 Mac 上的应用。";
 "NSAccessibilityUsageDescription" = "Tellwise 使用辅助功能替你点按钮、在应用中打字，并在你一碰鼠标或键盘时立即停下。";
+"NSSpeechRecognitionUsageDescription" = "没有设置云端转写时，Tellwise 会在这台 Mac 上把你的语音转成文字，音频不会离开 Mac。";

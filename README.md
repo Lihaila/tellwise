@@ -19,6 +19,13 @@
 
 The app UI is in English, 简体中文, 繁體中文, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский and Italiano. It follows the macOS language, or the per-app language in System Settings > General > Language & Region. Strings live in `app/Resources/Localizations/<lang>.lproj/`; the keys are the English text. The model replies in the language of your request, spoken or typed.
 
+## Voice
+
+Hold ⌃Space and speak in any language; the model answers in the language you used. Speech to text is picked for you:
+
+- **Your provider's transcriber** when you have a key for one: Qwen (`qwen3-asr-flash`), OpenAI (`gpt-4o-mini-transcribe`), Gemini or GLM (`glm-asr-2512`). The planner's own vendor comes first; other models (Kimi, Doubao, DeepSeek, Anthropic) borrow any of these keys. These detect the language you speak.
+- **This Mac** (Apple's on-device speech recognition) with a local model, with no transcriber key, or when you choose *This Mac only* in Settings > Voice. Audio never leaves the Mac. It needs the language up front: the Mac's language, or the one you pick in Settings > Voice.
+
 ## Standalone app (no Python setup)
 
 ```bash

@@ -2,3 +2,4 @@
 "NSMicrophoneUsageDescription" = "Tellwise hört zu, während du die Sprechtaste hältst, damit du per Stimme Aufgaben geben kannst.";
 "NSAppleEventsUsageDescription" = "Tellwise steuert mit Apple-Events Apps auf deinem Mac, wenn du darum bittest.";
 "NSAccessibilityUsageDescription" = "Tellwise nutzt die Bedienungshilfen, um für dich Tasten zu drücken und in Apps zu tippen, und stoppt, sobald du Maus oder Tastatur berührst.";
+"NSSpeechRecognitionUsageDescription" = "Ohne eingerichtete Cloud-Transkription wandelt Tellwise deine Stimme auf diesem Mac in Text um; das Audio verlässt den Mac nicht.";

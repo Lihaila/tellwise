@@ -111,7 +111,7 @@ class Config:
     dexter_allow_cleartext: bool = False
 
     # voice
-    stt: str = "openai:gpt-4o-mini-transcribe"
+    stt: str = "auto"  # see audio/stt.py: the planner vendor's transcriber, else any keyed one
     partial_every_s: float = 1.0
 
     # live mode (README: Live mode)

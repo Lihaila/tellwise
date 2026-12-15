@@ -10,7 +10,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from ..audio.stt import make_stt
+from ..audio.stt import NoSTT, make_stt
 from ..brain import BrainConfig
 from ..capture.ring import FrameRing
 from ..clock import SessionClock
@@ -218,6 +218,9 @@ class Session:
             text = await make_stt(self.cfg.stt, self.cfg).transcribe(pcm, 24000)
             if text.strip() and not self.guard_tripped():
                 await self.start(text)
+        except NoSTT:
+            await self.emit("error", code="audio.no_stt",
+                            message="No voice transcriber: add a Qwen, OpenAI, Gemini or GLM key, or turn on voice on this Mac")
         except Exception as exc:
             self.last_error = f"{type(exc).__name__}: {exc}"[:300]  # local only, for logs and benches
             await self.emit(

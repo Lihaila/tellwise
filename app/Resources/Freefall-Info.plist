@@ -50,6 +50,8 @@
 	<string>Tellwise looks at your screen so it can see what you ask about and check its own work.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Tellwise listens while you hold the talk key so you can ask for things with your voice.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Tellwise turns your voice into text on this Mac when no cloud transcriber is set up, so your audio stays on the Mac.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Tellwise uses Apple Events to control apps on your Mac when you ask it to.</string>
 	<key>NSAccessibilityUsageDescription</key>

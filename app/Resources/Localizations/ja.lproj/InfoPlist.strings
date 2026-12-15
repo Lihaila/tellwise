@@ -2,3 +2,4 @@
 "NSMicrophoneUsageDescription" = "話すキーを押している間、Tellwise は声で依頼できるよう音声を聞きます。";
 "NSAppleEventsUsageDescription" = "Tellwise は、依頼されたときに Apple イベントで Mac のアプリを操作します。";
 "NSAccessibilityUsageDescription" = "Tellwise はアクセシビリティを使って、ボタンを押したりアプリに入力したりし、マウスやキーボードに触れた瞬間に停止します。";
+"NSSpeechRecognitionUsageDescription" = "クラウドの文字起こしが設定されていないとき、Tellwise はこの Mac 上で音声を文字にします。音声は Mac の外に出ません。";

@@ -2,3 +2,4 @@
 "NSMicrophoneUsageDescription" = "Tellwise слушает, пока вы удерживаете клавишу речи, чтобы вы могли просить голосом.";
 "NSAppleEventsUsageDescription" = "Tellwise использует события Apple, чтобы управлять приложениями на Mac по вашей просьбе.";
 "NSAccessibilityUsageDescription" = "Tellwise использует универсальный доступ, чтобы нажимать кнопки и печатать в приложениях за вас и останавливаться, как только вы коснётесь мыши или клавиатуры.";
+"NSSpeechRecognitionUsageDescription" = "Если облачная расшифровка не настроена, Tellwise превращает голос в текст на этом Mac, и звук не покидает его.";

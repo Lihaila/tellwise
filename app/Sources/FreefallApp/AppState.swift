@@ -4,6 +4,7 @@ import Combine
 import FreefallClient
 import FreefallCore
 import Security
+import Speech
 
 /// One executed line and its six clocks (ms), for the popover and History.
 struct Step: Identifiable, Codable, Equatable {
@@ -62,6 +63,11 @@ final class AppState: ObservableObject {
     @Published var onboarded: Bool { didSet { defaults.set(onboarded, forKey: "onboarded") } }
 
     @Published var autoStartBrain: Bool { didSet { defaults.set(autoStartBrain, forKey: "autoStartBrain") } }
+    /// "auto": the provider's cloud transcriber when a key exists, else this Mac. "mac": always this Mac.
+    @Published var voiceEngine: String { didSet { defaults.set(voiceEngine, forKey: "voiceEngine") } }
+    /// Locale for on-device recognition; empty means the Mac's language.
+    @Published var voiceLocale: String { didSet { defaults.set(voiceLocale, forKey: "voiceLocale") } }
+    var localVoice: LocalTranscriber?
 
     @Published var status: ConnectionStatus = .off
     @Published var label: BuddyState = .idle
@@ -104,10 +110,24 @@ final class AppState: ObservableObject {
         onboarded = d.bool(forKey: "onboarded")
         liveProvider = LiveProviders.forApp(d.string(forKey: "liveProvider"))
         autoStartBrain = d.object(forKey: "autoStartBrain") as? Bool ?? true
+        voiceEngine = d.string(forKey: "voiceEngine") ?? "auto"
+        voiceLocale = d.string(forKey: "voiceLocale") ?? ""
         tasks = HistoryStore.load()
     }
 
     var providerSpec: String { BrainLaunch.spec(provider: provider, model: model) }
+
+    /// Keys the brain can transcribe with (mirrors STT_FALLBACK in audio/stt.py).
+    static let cloudSTTAccounts = ["DASHSCOPE_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "ZHIPUAI_API_KEY"]
+
+    /// Voice is transcribed on this Mac when asked to, with a local model (audio
+    /// stays local, as the rest of the work does), or when no cloud transcriber has a key.
+    var usesLocalVoice: Bool {
+        if voiceEngine == "mac" { return true }
+        let p = BrainLaunch.provider(named: provider)
+        if p.vendor == "ollama" { return true }
+        return !Self.cloudSTTAccounts.contains(where: { KeychainStore.has(account: $0) })
+    }
 
     /// What the session gets: Demo forces dry run whatever the mode switch says.
     var effectiveMode: InputMode {
@@ -252,7 +272,7 @@ final class AppState: ObservableObject {
         demoSaid = ""
         demoTaskID = nil
         forcedMode = .dryRun
-        pendingText = ["Find the most obvious button on screen and say what it does. Dry run: do not change anything."]
+        pendingText = [L("Find the most obvious button on screen and say what it does. Dry run: do not change anything.")]
         connect()
     }
 
@@ -310,6 +330,7 @@ final class AppState: ObservableObject {
     /// Push to talk: hold ⌃Space. In Live mode the mic is already open.
     func startListening() {
         guard !listening, !live else { return }
+        if usesLocalVoice { startLocalListening(); return }
         if session == nil || status != .connected { connect() }
         session?.resumeInput()
         mic.onLevel = { [weak self] lv in DispatchQueue.main.async { self?.overlay.model.setMicLevel(lv) } }
@@ -327,8 +348,59 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Push to talk with Apple's on-device recognizer; the transcript is sent like typed text.
+    func startLocalListening() {
+        switch SFSpeechRecognizer.authorizationStatus() {
+        case .notDetermined:
+            LocalTranscriber.authorize { _ in }  // the system asks; the next press works
+            return
+        case .authorized: break
+        default:
+            overlay.model.showError(L("Speech recognition is off"))
+            overlay.model.say(L("Turn on Speech Recognition for Tellwise in System Settings > Privacy & Security."))
+            return
+        }
+        if session == nil || status != .connected { connect() }
+        session?.resumeInput()
+        let t = LocalTranscriber(localeID: voiceLocale)
+        do { try t.start() } catch {
+            overlay.model.showError(L("Language not available on this Mac"))
+            overlay.model.say(L("Pick another voice language in Settings > Voice."))
+            return
+        }
+        localVoice = t
+        mic.onLevel = { [weak self] lv in DispatchQueue.main.async { self?.overlay.model.setMicLevel(lv) } }
+        mic.onChunk = { [weak t] c in t?.append(c) }
+        do {
+            try mic.start()
+            listening = true
+            overlay.model.set(state: .listening)
+        } catch {
+            localVoice = nil
+            overlay.model.showError(L("Microphone unavailable"))
+        }
+    }
+
     func stopListening() {
         guard listening, !live else { return }
+        if let t = localVoice {
+            mic.stop()
+            listening = false
+            localVoice = nil
+            overlay.model.setMicLevel(0)
+            overlay.model.set(state: .thinking)
+            t.end { [weak self] result in
+                guard let self else { return }
+                switch result {
+                case .success(let text):
+                    self.overlay.model.transcript(text)
+                    self.ask(text)
+                case .failure:
+                    self.overlay.model.showError(L("Didn't catch that"))
+                }
+            }
+            return
+        }
         mic.stop()
         listening = false
         session?.endAudio()
