@@ -69,6 +69,10 @@ public enum Theme {
         public static let caption = Font.system(size: 11, weight: .medium)
         public static let mono = Font.system(size: 11, design: .monospaced)
         public static let monoStrong = Font.system(size: 11, weight: .semibold, design: .monospaced)
+        /// Durations and counts: the UI font with even-width digits, so columns
+        /// line up without the typewriter look of `mono` (kept for code).
+        public static let number = Font.system(size: 11, weight: .medium).monospacedDigit()
+        public static let numberStrong = Font.system(size: 12, weight: .semibold).monospacedDigit()
     }
 
     public enum Radius {
