@@ -131,9 +131,9 @@ KEY_ENV_FOR = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY", "ge
                "openrouter": "OPENROUTER_API_KEY"}
 PERM_PANES = {
     "Screen Recording": ("Privacy_ScreenCapture", "Screen & System Audio Recording",
-                         "Freefall cannot see the screen, so the model gets no frames."),
+                         "Tellwise cannot see the screen, so the model gets no frames."),
     "Accessibility": ("Privacy_Accessibility", "Accessibility",
-                      "Freefall cannot press buttons or type in live mode."),
+                      "Tellwise cannot press buttons or type in live mode."),
     "Input Monitoring": ("Privacy_ListenEvent", "Input Monitoring",
                          "Esc twice (the stop key) and stop-on-touch do not work."),
     "Post events": ("Privacy_Accessibility", "Accessibility",
@@ -168,7 +168,7 @@ def doctor_fixes(perms: list[tuple[str, str, str]], key_vendors: set[str], local
     usable = bool(key_vendors) or bool(local_up)
     if not usable:
         fixes.append("No model is reachable: no API key in the environment and no local server running. Pick one: "
-                     "export OPENROUTER_API_KEY=... (one key, many models), or paste a key in Freefall.app > "
+                     "export OPENROUTER_API_KEY=... (one key, many models), or paste a key in Tellwise.app > "
                      "Settings > Models, or start Ollama (ollama serve). To try it with no model at all: "
                      "freefall run --provider fake:demo --text hi")
     elif not _vendor_has_key(cfg, cfg.provider):
@@ -184,7 +184,7 @@ def doctor_notes(cfg: Config) -> list[str]:
     """Things that work but could be better. Not problems."""
     notes = []
     if not _vendor_has_key(cfg, cfg.decider):
-        notes.append(f"The safety checker {cfg.decider} has no key, so Freefall uses the offline 'local' checker. "
+        notes.append(f"The safety checker {cfg.decider} has no key, so Tellwise uses the offline 'local' checker. "
                      "That works; set OPENAI_API_KEY for a smarter one.")
     return notes
 
@@ -252,7 +252,7 @@ def cmd_doctor(args) -> int:
     print(f"\nConfigured: provider={cfg.provider} decider={cfg.decider} stt={cfg.stt}")
     brain_up = _port_open("127.0.0.1", 8765)
     print("Brain on 127.0.0.1:8765: " + ("running" if brain_up else
-          "not running (Freefall.app starts one by itself; by hand: freefall serve)"))
+          "not running (Tellwise.app starts one by itself; by hand: freefall serve)"))
     if args.ping:
         print("\nPing (tiny text request, a fraction of a cent each):")
         specs = args.ping_spec or [s for v, s in DEFAULT_PING_MODELS.items() if cfg.api_key(v)]
@@ -621,7 +621,7 @@ def serve_notes(cfg: Config) -> list[str]:
         vendor, _ = split_spec(cfg.provider)
         env = KEY_ENV_FOR.get(vendor, f"a {vendor} key")
         notes.append(f"model {cfg.provider} needs {env}, which is not set: tasks will fail until you add it "
-                     "(Freefall.app > Settings > Models) or pick another model")
+                     "(Tellwise.app > Settings > Models) or pick another model")
     return notes
 
 

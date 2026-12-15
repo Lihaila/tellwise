@@ -1,36 +1,42 @@
-<h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/freefall-logo-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/freefall-logo-light.png">
-    <img src="assets/freefall-logo-light.png" alt="Freefall" width="320">
-  </picture>
-</h1>
+<p align="center">
+  <img src="assets/tellwise-logo.png" alt="Tellwise" width="128">
+</p>
+
+<h1 align="center">Tellwise</h1>
+
+<p align="center"><b>Tell your Mac what to do. It clicks.</b></p>
 
 <p align="center">
-  <a href="https://github.com/walidboulanouar/freefall/actions/workflows/ci.yml"><img src="https://github.com/walidboulanouar/freefall/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple" alt="macOS 14 or later">
 </p>
 
-<p align="center"><b>The #1 open-source alternative to OpenAI Skydive. Talk, it clicks.</b></p>
+> Tellwise is built on [Freefall](https://github.com/walidboulanouar/freefall) by Walid Boulanouar and the Freefall contributors (MIT).
+> It adds a self-contained app build (Python brain embedded in `Tellwise.app`, no repo or venv needed), a DMG, and its own name and icon.
+> The Python engine keeps its upstream name, `freefall`, so the CLI commands below are unchanged.
 
-<p align="center">
-  <img src="assets/freefall-hook-talk-small.gif" alt="Freefall in motion: you say what you want, and the Freefall companion flies to the right spot on screen and does it." width="420">
-</p>
+## Standalone app (no Python setup)
 
-Freefall is a voice and screen agent for macOS that works with any model: OpenAI, Anthropic, Google Gemini, OpenRouter or a model running on your own machine. It streams your screen and your voice, starts acting while you are still talking, and hands quick judgments to a fast decision model so the big model only plans.
+```bash
+app/scripts/bundle-standalone.sh   # -> app/build/standalone/Tellwise.app and Tellwise.dmg
+```
+
+This embeds a relocatable Python 3.12 and the pinned dependencies inside the app (about 130 MB, Apple silicon).
+Set `FREEFALL_SIGN_ID="Developer ID Application: ..."` to sign it for distribution, then notarize with `xcrun notarytool`.
+
+Tellwise is a voice and screen agent for macOS that works with any model: OpenAI, Anthropic, Google Gemini, OpenRouter or a model running on your own machine. It streams your screen and your voice, starts acting while you are still talking, and hands quick judgments to a fast decision model so the big model only plans.
 
 ## Try it in 60 seconds
 
 You need macOS 14 or later, the Command Line Tools (`xcode-select --install`, no Xcode) and Python 3.11+ or [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/walidboulanouar/freefall && cd freefall
-make app                      # Python brain in .venv + Freefall.app, one command
-open app/build/Freefall.app
+git clone https://github.com/Lihaila/tellwise && cd tellwise
+make app                      # Python brain in .venv + Tellwise.app, one command
+open app/build/Tellwise.app
 ```
 
-The app starts its own brain. Onboarding asks for three permissions, lets you pick a model and paste its key (saved in your login Keychain), then runs a **dry run**: Freefall plans steps on your real screen and shows where it would act, and clicks nothing. No key yet? Pick **Demo**, a scripted model that needs no key and no network.
+The app starts its own brain. Onboarding asks for three permissions, lets you pick a model and paste its key (saved in your login Keychain), then runs a **dry run**: Tellwise plans steps on your real screen and shows where it would act, and clicks nothing. No key yet? Pick **Demo**, a scripted model that needs no key and no network.
 
 Terminal only, no app:
 
@@ -40,10 +46,6 @@ make doctor                   # what is missing, and how to fix it, in plain wor
 ```
 
 ## How it works
-
-<p align="center">
-  <img src="assets/freefall-feature-how-it-works.png" alt="How Freefall works: the screen stream and voice feed a planner model that writes one command per line, a fast decision model answers quick questions, each line passes a safety gate and goes to the executor on your Mac, and fresh frames flow back. Esc twice stops everything; touching the mouse or keyboard pauses it.">
-</p>
 
 ```mermaid
 flowchart LR
@@ -59,14 +61,6 @@ flowchart LR
 ```
 
 ## Features
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/freefall-readme-hero-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/freefall-readme-hero-light.png">
-    <img src="assets/freefall-readme-hero-light.png" alt="Talk, it clicks. A spoken request, &quot;Find Jev in Directory&quot;, and the Freefall cursor moving to the search field of a contacts app on a Mac.">
-  </picture>
-</p>
 
 - **Native macOS app.** A menu-bar app with push to talk (hold ⌃Space), an on-screen companion that shows where it is about to act, and three input modes: Dry-run, Background (works inside another app while your pointer stays put) and Drive. See [The macOS app](#the-macos-app).
 - **Any model.** One `vendor:model` string picks the planner: OpenAI, Anthropic, Gemini, OpenRouter, Ollama, LM Studio, vLLM or any OpenAI-compatible server. No vendor SDKs; every adapter is a thin HTTP client.
@@ -105,7 +99,7 @@ freefall run --dry-run --text "search for Jev in the browser" \
   --provider openrouter:anthropic/claude-haiku-5.5 --decider openai:gpt-6-luna
 ```
 
-When the dry run looks right, go live. Freefall asks you to confirm first. Press **Esc twice** within one second to stop everything; touching the mouse or keyboard pauses the agent.
+When the dry run looks right, go live. Tellwise asks you to confirm first. Press **Esc twice** within one second to stop everything; touching the mouse or keyboard pauses the agent.
 
 ```bash
 freefall run --live --text "search for Jev in the browser" \
@@ -125,7 +119,7 @@ freefall replay runs/                                                  # timing 
 Live mode keeps one realtime multimodal model connected: it hears you continuously, sees the screen as it changes (about one frame per second while you talk, fewer when idle) and acts through tool calls while you are still speaking. It is separate from the `--live` flag, which only turns off dry-run.
 
 - **Tools.** `act` runs command lines, `find` resolves a described target from the target app's accessibility tree first and falls back to a grounding model, `check` asks the decision model whether something is done, `say` shows text in the speech bubble, and `task` hands longer multi-step work to the regular planner.
-- **Same safety.** Every action goes through the same gate as the rest of Freefall: risk check, confirmation for sends and deletes, dry-run, Background and Drive modes, and Esc twice. Raw coordinates are only accepted near something `find` returned.
+- **Same safety.** Every action goes through the same gate as the rest of Tellwise: risk check, confirmation for sends and deletes, dry-run, Background and Drive modes, and Esc twice. Raw coordinates are only accepted near something `find` returned.
 - **Privacy.** With a target app set, only that app is captured and read: accessibility lookups read the target app only, password field values are never read, and anything outside the target app's windows is masked out of the frames.
 - **Providers.** `live_provider` in `freefall.toml`: `gemini-live:<model>` (default) or `openai-realtime:<model>`. `qwen:<model>` (Qwen Omni realtime) is experimental and untested: the CLI can use it, the app never offers it. `fake:fixture` runs offline for tests.
 
@@ -135,23 +129,14 @@ Live mode is a preview. Results with real models are still being measured, and t
 
 ## The macOS app
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/freefall-app-popover-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/freefall-app-popover-light.png">
-    <img src="assets/freefall-app-popover-light.png" alt="The Freefall menu-bar popover: a field to ask Freefall to do something with a Control-Space hint, the Dry-run, Background and Drive mode switch, and a running task, Search for Jev, with its finished steps, a Press Search step waiting 3 seconds, and a Stop button." width="360">
-  </picture>
-  <img src="assets/freefall-app-onboarding-light.png" alt="Freefall onboarding, step 4 of 6: Pick a model, with a provider menu, the model name, a field to paste the key into the Keychain, and a link to use the Demo model instead." width="440">
-</p>
-
-Freefall for Mac is a menu-bar app in `app/` (Swift, macOS 14 or later). It captures the screen, streams it with your voice to the Freefall brain, and runs the brain's commands. Build it with the Command Line Tools; Xcode is not needed.
+Tellwise for Mac is a menu-bar app in `app/` (Swift, macOS 14 or later). It captures the screen, streams it with your voice to the Tellwise brain, and runs the brain's commands. Build it with the Command Line Tools; Xcode is not needed.
 
 ```bash
-make app                             # .venv brain + app/build/Freefall.app, ad-hoc signed
+make app                             # .venv brain + app/build/Tellwise.app, ad-hoc signed
 make app-debug                       # same with a faster debug build
 ```
 
-When nothing answers at the brain URL (`ws://127.0.0.1:8765/v1/session` by default), the app starts the brain from this folder's `.venv` (or with `uv run`) using the model you picked, and stops it when you quit. API keys you paste in onboarding or Settings are stored in your login Keychain and handed only to that brain process, never written to files. If something is missing, the popover says what to run. The brain's log is `~/Library/Logs/Freefall/brain.log`.
+When nothing answers at the brain URL (`ws://127.0.0.1:8765/v1/session` by default), the app starts the brain from this folder's `.venv` (or with `uv run`) using the model you picked, and stops it when you quit. API keys you paste in onboarding or Settings are stored in your login Keychain and handed only to that brain process, never written to files. If something is missing, the popover says what to run. The brain's log is `~/Library/Logs/Tellwise/brain.log`.
 
 To run the brain yourself (another port, a remote machine, your own keys from the environment), start it first and the app uses it as is, or turn off "Start the brain automatically" in Settings:
 
@@ -172,10 +157,6 @@ Hold ⌃Space to talk, or type in the popover.
 
 **Three modes.** Pick one in the popover.
 
-<p align="center">
-  <img src="assets/freefall-feature-modes.png" alt="Three modes. Dry-run shows what it would do and clicks nothing. Background works inside the target app and your pointer never moves. Drive uses your real mouse and keyboard, and you move to take over. Esc twice stops everything.">
-</p>
-
 | Mode | What it does | Your pointer | When you touch the mouse or keyboard |
 |---|---|---|---|
 | Dry-run | Plans the input and shows the companion at the target. Posts nothing. | untouched | the current command stops |
@@ -184,17 +165,9 @@ Hold ⌃Space to talk, or type in the popover.
 
 In every mode, **Esc twice** within one second stops everything. Actions that need your confirmation show a countdown pill with Cancel and Now:
 
-<p align="center">
-  <img src="assets/freefall-app-confirm-light.png" alt="A confirmation pill over a Directory window: Press Search in 30 seconds, with Cancel and Now buttons, while the paused Freefall companion waits on the Search button." width="600">
-</p>
+The companion shows what Tellwise is doing at a glance:
 
-The companion shows what Freefall is doing at a glance:
-
-<p align="center">
-  <img src="assets/freefall-app-states-dark.png" alt="The Freefall companion in seven states: Idle follows your cursor, Listening shows rings that follow your voice, Thinking shimmers, Working flies and leaves a trail, Paused is amber and still, Error shakes once with a plain message, Done has landed and verified.">
-</p>
-
-Background mode is tested end to end against `FixtureApp`, a small test app in the package: Freefall typed into its search field and pressed Search, the result label read back "Results for Jev" through Accessibility, and the frontmost app stayed the same.
+Background mode is tested end to end against `FixtureApp`, a small test app in the package: Tellwise typed into its search field and pressed Search, the result label read back "Results for Jev" through Accessibility, and the frontmost app stayed the same.
 
 For scripts and CI there is a headless client with the same stack and no UI:
 
@@ -265,7 +238,7 @@ Decision models (`--decider`): `openai:gpt-6-luna` (OpenAI Decisions API), `stru
 
 Keys are read from environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, ...) at call time and never written to disk. Use another variable name with `--key-env anthropic=MY_CLAUDE_KEY`. See `.env.example`.
 
-Pointer lane (optional): with `FREEFALL_POINTER=dexter` and `FREEFALL_DEXTER_URL=ws://host:port/ws` pointing at a running Dexter-1 server, the planner can write `point "Click the \"Apply\" button"` and a small pointer model finds the target. The clicks, scrolls and drags it returns go through the same safety gate and modes. It only sees frames of the one app the client targets. On an M1 Pro (MLX) a step takes about 0.95 s; a 4090-class GPU is built for about 0.13 s. `freefall doctor` checks the connection. The instruction text and the app's frames go to that server: for a remote one use `wss://` or an SSH tunnel and set `DEXTER_SERVER_KEY` (server) and `FREEFALL_DEXTER_KEY` (Freefall); `ws://` to another host is refused unless `FREEFALL_DEXTER_ALLOW_CLEARTEXT=1`.
+Pointer lane (optional): with `FREEFALL_POINTER=dexter` and `FREEFALL_DEXTER_URL=ws://host:port/ws` pointing at a running Dexter-1 server, the planner can write `point "Click the \"Apply\" button"` and a small pointer model finds the target. The clicks, scrolls and drags it returns go through the same safety gate and modes. It only sees frames of the one app the client targets. On an M1 Pro (MLX) a step takes about 0.95 s; a 4090-class GPU is built for about 0.13 s. `freefall doctor` checks the connection. The instruction text and the app's frames go to that server: for a remote one use `wss://` or an SSH tunnel and set `DEXTER_SERVER_KEY` (server) and `FREEFALL_DEXTER_KEY` (Tellwise); `ws://` to another host is refused unless `FREEFALL_DEXTER_ALLOW_CLEARTEXT=1`.
 
 ## Why it feels fast
 
@@ -274,20 +247,6 @@ Pointer lane (optional): with `FREEFALL_POINTER=dexter` and `FREEFALL_DEXTER_URL
 - **Quick judgments on a decision model.** Yes/no and pick-one questions go to a model built for them instead of the planner. On one screenshot, five typed judgments took 736 ms on the OpenAI Decisions API versus 2,619 ms to first text on the Responses API (single run, not a benchmark).
 - **Risk checks overlap with streaming.** Each command is assessed as soon as its line arrives, so safety does not wait for the whole reply.
 
-## Freefall compared
-
-<p align="center">
-  <img src="assets/freefall-feature-compare.png" alt="Freefall compared with the two products in the table below on open source, models, platforms and price. Freefall: MIT, any model, macOS, free apart from your model usage.">
-</p>
-
-| | Freefall | OpenAI Skydive | HeyClicky |
-|---|---|---|---|
-| Open source | Yes, MIT | No | No (an old MIT snapshot exists) |
-| Models | Any: OpenAI, Anthropic, Gemini, OpenRouter, local | OpenAI only | Chosen by the vendor |
-| Platforms | macOS | macOS | macOS and Windows |
-| Price | Free, you pay your model usage | ChatGPT Pro, from $100 a month | Free tier, $20 and $100 plans |
-
-Details for other products as of December 2026.
 
 ## Command grammar
 
@@ -305,7 +264,7 @@ Coordinates are screenshot pixels; the executor maps them to screen points.
 
 ## Safety
 
-Freefall can see your screen and, in live mode, use your mouse and keyboard. It is built so you stay in charge:
+Tellwise can see your screen and, in live mode, use your mouse and keyboard. It is built so you stay in charge:
 
 - **Dry-run is the CLI default.** Nothing is injected unless you pass `--live` and confirm. In the app you pick the mode, and Drive mode needs its own opt-in in Settings.
 - **Esc twice stops everything.** Press it twice within one second; held keys are released. `--live` refuses to start if it cannot listen for this.
@@ -328,9 +287,9 @@ Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 
 **Do I need Xcode?** No. The Command Line Tools build and test everything.
 
-**The app says it cannot find its brain.** Run `make app` in the Freefall folder (it records where the brain lives), then click Retry. `make doctor` explains anything else that is missing.
+**The app says it cannot find its brain.** Run `make app` in the Tellwise folder (it records where the brain lives), then click Retry. `make doctor` explains anything else that is missing.
 
-**Windows or Linux?** Not yet. Freefall is macOS 14 or later.
+**Windows or Linux?** Not yet. Tellwise is macOS 14 or later.
 
 ## Roadmap
 
@@ -349,6 +308,4 @@ make test                     # Python tests, then Swift tests (CI runs the same
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
-
-The optional pointer lane talks to [Dexter-1 0.8B](https://huggingface.co/SteelmanLabs/Dexter-1-0.8B) by Steelman Labs, whose model and [server code](https://github.com/Steelman-Labs/dexter) are licensed under Apache 2.0. Neither is bundled; you run the server yourself.
+MIT. See [LICENSE](LICENSE). Tellwise is a derivative of [Freefall](https://github.com/walidboulanouar/freefall), Copyright (c) 2026 Freefall contributors; the original copyright and license notice are kept in LICENSE. The standalone build bundles CPython (PSF license) and the Python packages listed in `pyproject.toml`, each under its own license.

@@ -5,13 +5,14 @@ import SwiftUI
 typealias P = Theme.Palette
 typealias T = Theme.Typography
 
-/// The Drop as a brand mark.
+/// The Tellwise brand mark: the app icon (speech bubble with a pointer).
 struct DropMark: View {
     var size: CGFloat = 16
     var body: some View {
-        DropShape().fill(Theme.Gradient.body(for: .idle))
-            .overlay(DropShape().stroke(.white.opacity(0.9), lineWidth: 1))
-            .frame(width: size, height: size)
+        Image(nsImage: NSApplication.shared.applicationIconImage)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: size * 1.25, height: size * 1.25)
             .accessibilityHidden(true)
     }
 }

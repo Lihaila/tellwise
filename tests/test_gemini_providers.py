@@ -202,8 +202,8 @@ def test_grid_denormalize_points_and_bounds():
         ),
         (
             "type",
-            {"x": 500, "y": 100, "text": "Freefall", "clear_before_typing": True},
-            ["click 640 80", "press cmd+a", "press delete", 'type "Freefall"'],
+            {"x": 500, "y": 100, "text": "Tellwise", "clear_before_typing": True},
+            ["click 640 80", "press cmd+a", "press delete", 'type "Tellwise"'],
         ),
         ("press_key", {"key": "Enter"}, ["press return"]),
         ("press_key", {"key": "BackSpace"}, ["press delete"]),
@@ -342,7 +342,7 @@ def test_computer_use_stream_sse_and_request_shape():
                                     {
                                         "functionCall": {
                                             "name": "type",
-                                            "args": {"text": "Freefall", "press_enter": True},
+                                            "args": {"text": "Tellwise", "press_enter": True},
                                         }
                                     },
                                     {
@@ -374,7 +374,7 @@ def test_computer_use_stream_sse_and_request_shape():
         chunks = [
             chunk
             async for chunk in provider.stream(
-                [Message("system", "Act safely."), Message("user", "Search for Freefall")],
+                [Message("system", "Act safely."), Message("user", "Search for Tellwise")],
                 images=[FRAME_1440],
                 tools=[ToolSpec("yield_to_user", "Ask human")],
                 max_tokens=512,
@@ -408,7 +408,7 @@ def test_computer_use_stream_sse_and_request_shape():
     assert "Internal reasoning" not in joined
     lines = [ln for ln in joined.splitlines() if ln.strip()]
     assert lines[0] == "click 720 225"
-    assert lines[1] == 'type "Freefall"'
+    assert lines[1] == 'type "Tellwise"'
     assert lines[2] == "press return"
     assert lines[3].startswith('say "Unsupported Gemini action teleport_cursor')
 

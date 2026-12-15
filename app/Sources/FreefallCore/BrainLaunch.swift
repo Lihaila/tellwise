@@ -84,12 +84,22 @@ public enum BrainLaunch {
             .deletingLastPathComponent().path
     }
 
-    /// Pick the command: recorded venv Python, then the venv next to the app,
-    /// then `uv run` in the repo. `exists` is injected for tests.
+    /// Python embedded in a standalone build (app/scripts/bundle-standalone.sh).
+    public static func embeddedPython(bundlePath: String) -> String {
+        bundlePath + "/Contents/Resources/brain/bin/python3"
+    }
+
+    /// Pick the command: the Python embedded in the app, then the recorded venv
+    /// Python, then the venv next to the app, then `uv run` in the repo.
+    /// `exists` is injected for tests.
     public static func command(install: Install?, bundlePath: String, uvCandidates: [String],
                                host: String, port: Int, providerSpec: String,
                                exists: (String) -> Bool) throws -> Command {
         let serve = ["-m", "freefall.cli", "serve", "--host", host, "--port", String(port), "--provider", providerSpec]
+        let embedded = embeddedPython(bundlePath: bundlePath)
+        if exists(embedded) {
+            return Command(executable: embedded, arguments: ["-I"] + serve)
+        }
         let nearRoot = rootNextTo(bundlePath: bundlePath)
         let roots = [install?.root, nearRoot].compactMap { $0 }.filter { exists($0 + "/pyproject.toml") }
         let pythons = [install?.python] + roots.map { $0 + "/.venv/bin/python" }
@@ -103,13 +113,13 @@ public enum BrainLaunch {
     }
 
     public static let notInstalledMessage =
-        "Freefall could not find its brain. In the Freefall folder, run: make app"
+        "Tellwise could not find its brain. In the Tellwise folder, run: make app"
 
     /// Turn the tail of the brain's log into one plain sentence.
     public static func explain(logTail: String, port: Int) -> String {
         let t = logTail
         if t.contains("No module named") || t.contains("ModuleNotFoundError") {
-            return "The brain's Python setup is incomplete. In the Freefall folder, run: make app"
+            return "The brain's Python setup is incomplete. In the Tellwise folder, run: make app"
         }
         if t.contains("already in use") || t.contains("Address already in use") || t.contains("Errno 48") {
             return "Port \(port) is taken by another program. Quit it, or change the brain URL in Settings."
@@ -124,6 +134,6 @@ public enum BrainLaunch {
         if let last, !last.isEmpty {
             return "The brain stopped: \(last.prefix(160))"
         }
-        return "The brain did not start. See ~/Library/Logs/Freefall/brain.log"
+        return "The brain did not start. See ~/Library/Logs/Tellwise/brain.log"
     }
 }

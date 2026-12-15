@@ -1,5 +1,5 @@
 """Live mode: one always-on realtime session (voice + screen) that acts
-through Freefall line commands. See the Live mode section of the README."""
+through Tellwise line commands. See the Live mode section of the README."""
 from __future__ import annotations
 
 import importlib

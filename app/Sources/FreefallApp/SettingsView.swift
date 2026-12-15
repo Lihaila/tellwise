@@ -115,7 +115,7 @@ struct SettingsView: View {
             Toggle(isOn: $state.autoStartBrain) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Start the brain automatically")
-                    Text("When nothing answers at a local brain URL, Freefall starts one with your model and keys.")
+                    Text("When nothing answers at a local brain URL, Tellwise starts one with your model and keys.")
                         .font(T.callout).foregroundStyle(P.ink2)
                 }
             }
@@ -186,7 +186,7 @@ struct SettingsView: View {
                     }
                 }
                 if saveFailed { Text("Could not save to Keychain. Try again.").foregroundStyle(.red) }
-                Text("Keys stay in your login Keychain. Freefall hands them to the brain it starts on this Mac; they are never written to files. A brain you start yourself reads environment variables.")
+                Text("Keys stay in your login Keychain. Tellwise hands them to the brain it starts on this Mac; they are never written to files. A brain you start yourself reads environment variables.")
                     .font(T.callout).foregroundStyle(P.ink2)
             }
             .id(keySaved)
@@ -198,7 +198,7 @@ struct SettingsView: View {
     var privacy: some View {
         Form {
             Section(header: FormHeader("What the model sees")) {
-                Toggle("Let the model see Freefall", isOn: $state.letModelSeeFreefall)
+                Toggle("Let the model see Tellwise", isOn: $state.letModelSeeFreefall)
                 Text("Off: the buddy, pills and popover are hidden from screen capture.").font(T.callout).foregroundStyle(P.ink2)
             }
             Section(header: FormHeader("Permissions")) {
@@ -244,7 +244,7 @@ struct SettingsView: View {
                 HStack(spacing: 12) {
                     DropMark(size: 36)
                     VStack(alignment: .leading) {
-                        Text("Freefall").font(T.title)
+                        Text("Tellwise").font(T.title)
                         Text("Version \(Freefall.version). Open source, model-agnostic.").font(T.callout).foregroundStyle(P.ink2)
                     }
                 }

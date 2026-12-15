@@ -54,6 +54,13 @@ import Testing
         #expect(near.executable == "/src/freefall/.venv/bin/python")
     }
 
+    @Test func prefersPythonEmbeddedInTheApp() throws {
+        let py = app + "/Contents/Resources/brain/bin/python3"
+        let cmd = try command(.init(python: "/x/.venv/bin/python", root: "/x"), files: [py, "/x/.venv/bin/python", "/x/pyproject.toml"])
+        #expect(cmd.executable == py)
+        #expect(cmd.arguments.prefix(3) == ["-I", "-m", "freefall.cli"])
+    }
+
     @Test func fallsBackToUvThenExplains() throws {
         let uv = try command(nil, files: ["/src/freefall/pyproject.toml", "/opt/homebrew/bin/uv"])
         #expect(uv.executable == "/opt/homebrew/bin/uv")

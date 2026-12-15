@@ -25,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         item.button?.image = StatusIcon.image(running: false)
         item.button?.target = self
         item.button?.action = #selector(togglePopover)
-        item.button?.setAccessibilityLabel("Freefall")
+        item.button?.setAccessibilityLabel("Tellwise")
         statusItem = item
 
         popover.behavior = .transient
@@ -38,7 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         state.overlay.show()
         labelObserver = state.$label.sink { [weak self] s in
             self?.statusItem?.button?.image = StatusIcon.image(running: s != .idle)
-            self?.statusItem?.button?.setAccessibilityLabel(s == .idle ? "Freefall" : "Freefall, \(s.word)")
+            self?.statusItem?.button?.setAccessibilityLabel(s == .idle ? "Tellwise" : "Tellwise, \(s.word)")
         }
 
         hotkey = Hotkey(keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey),
@@ -80,7 +80,7 @@ enum AppWindows {
     static func make(_ name: String, state: AppState, onboardingDone: @escaping () -> Void = {}) -> NSWindow {
         let view: AnyView
         var style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable]
-        var title = "Freefall"
+        var title = "Tellwise"
         switch name {
         case "onboarding":
             view = AnyView(OnboardingView(state: state, finish: onboardingDone))
@@ -118,17 +118,26 @@ enum StatusIcon {
     static func image(running: Bool) -> NSImage {
         let size = NSSize(width: 18, height: 18)
         let img = NSImage(size: size, flipped: true) { _ in
-            let k: CGFloat = 14 / 28
-            let p = NSBezierPath()
-            func pt(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: 2 + x * k, y: 2 + y * k) }
-            p.move(to: pt(3, 3))
-            p.line(to: pt(18.43, 7.34))
-            p.appendArc(withCenter: pt(16, 16), radius: 9 * k, startAngle: atan2(7.34 - 16, 18.43 - 16) * 180 / .pi,
-                        endAngle: atan2(18.43 - 16, 7.34 - 16) * 180 / .pi, clockwise: false)
-            p.close()
-            p.lineWidth = 1.4
+            // Speech bubble with a pointer inside (the Tellwise mark).
+            let bubble = NSBezierPath(roundedRect: NSRect(x: 1.5, y: 2.5, width: 15, height: 10.5), xRadius: 4, yRadius: 4)
+            bubble.move(to: NSPoint(x: 4.2, y: 12.5))
+            bubble.line(to: NSPoint(x: 3.4, y: 16.2))
+            bubble.line(to: NSPoint(x: 7.6, y: 12.9))
+            bubble.lineWidth = 1.3
+            bubble.lineJoinStyle = .round
             NSColor.black.setStroke()
-            p.stroke()
+            bubble.stroke()
+            let arrow = NSBezierPath()
+            arrow.move(to: NSPoint(x: 8, y: 4.6))
+            arrow.line(to: NSPoint(x: 8, y: 10.8))
+            arrow.line(to: NSPoint(x: 9.6, y: 9.3))
+            arrow.line(to: NSPoint(x: 10.7, y: 11.4))
+            arrow.line(to: NSPoint(x: 11.7, y: 10.9))
+            arrow.line(to: NSPoint(x: 10.7, y: 8.9))
+            arrow.line(to: NSPoint(x: 12.8, y: 8.9))
+            arrow.close()
+            NSColor.black.setFill()
+            arrow.fill()
             if running {
                 NSColor(srgbRed: 1, green: 0.384, blue: 0.2, alpha: 1).setFill()
                 NSBezierPath(ovalIn: NSRect(x: 13, y: 13, width: 4, height: 4)).fill()

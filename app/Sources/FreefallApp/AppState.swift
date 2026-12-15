@@ -217,7 +217,7 @@ final class AppState: ObservableObject {
         s.events.task = { [weak self] t in self?.taskUpdated(t) }
         s.events.commandDone = { [weak self] c, out in self?.commandDone(c, out) }
         s.events.clock = { [weak self] c in self?.clock(c) }
-        s.events.log = { NSLog("Freefall: %@", $0) }
+        s.events.log = { NSLog("Tellwise: %@", $0) }
         status = .connecting
         session = s
         s.start()
@@ -396,7 +396,7 @@ extension Step {
 
 enum HistoryStore {
     static var url: URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Freefall")
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Tellwise")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("history.json")
     }
@@ -412,7 +412,7 @@ enum HistoryStore {
 /// API keys live in the login Keychain as generic passwords. They are never
 /// read back into the UI, only "Saved in Keychain".
 enum KeychainStore {
-    static let service = "ai.freefall.app"
+    static let service = "com.lihaila.tellwise"
 
     static func save(_ value: String, account: String) -> Bool {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
