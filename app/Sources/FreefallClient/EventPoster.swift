@@ -136,15 +136,44 @@ public final class CGEventPoster: EventPoster {
             deliver(ev, target)
             downCodes[key] = e.kind == .keyDown ? code : nil
         case .unicode:
-            let units = Array((e.text ?? "").utf16)
-            for down in [true, false] {
-                guard let ev = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down) else {
-                    throw PostError.createFailed("unicode")
+            let text = e.text ?? ""
+            var buffer = ""
+            func flushUnicode() throws {
+                guard !buffer.isEmpty else { return }
+                let units = Array(buffer.utf16)
+                for down in [true, false] {
+                    guard let ev = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down) else {
+                        throw PostError.createFailed("unicode")
+                    }
+                    units.withUnsafeBufferPointer { ev.keyboardSetUnicodeString(stringLength: units.count, unicodeString: $0.baseAddress) }
+                    tag(ev, flags: e.flags)
+                    deliver(ev, target)
                 }
-                units.withUnsafeBufferPointer { ev.keyboardSetUnicodeString(stringLength: units.count, unicodeString: $0.baseAddress) }
-                tag(ev, flags: e.flags)
-                deliver(ev, target)
+                buffer = ""
+                usleep(6_000)
             }
+            func postControlKey(_ code: CGKeyCode) throws {
+                for down in [true, false] {
+                    guard let ev = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down) else {
+                        throw PostError.createFailed("unicode")
+                    }
+                    tag(ev, flags: e.flags)
+                    deliver(ev, target)
+                }
+                usleep(6_000)
+            }
+            for ch in text {
+                if ch == "\n" {
+                    try flushUnicode()
+                    try postControlKey(CGKeyCode(Keys.codes["return"] ?? 0x24))
+                } else if ch == "\t" {
+                    try flushUnicode()
+                    try postControlKey(CGKeyCode(Keys.codes["tab"] ?? 0x30))
+                } else {
+                    buffer.append(ch)
+                }
+            }
+            try flushUnicode()
         case .scroll:
             guard let ev = CGEvent(scrollWheelEvent2Source: source, units: .line, wheelCount: 2, wheel1: Int32(e.dy), wheel2: Int32(e.dx), wheel3: 0) else {
                 throw PostError.createFailed("scroll")

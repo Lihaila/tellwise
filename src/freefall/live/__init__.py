@@ -7,10 +7,11 @@ import importlib
 from ..config import split_spec
 from .agent import LIVE_PROMPT, TOOLS, LiveAgent
 from .base import PRICES, LiveBackend, LiveEvent, Usage
+from .handsfree import HandsFreeLiveAgent
 from .resolve import Found, ProviderGrounder, Resolver, match_ax
 
 __all__ = [
-    "LIVE_PROMPT", "TOOLS", "LiveAgent", "LiveBackend", "LiveEvent", "Usage", "PRICES",
+    "LIVE_PROMPT", "TOOLS", "LiveAgent", "HandsFreeLiveAgent", "LiveBackend", "LiveEvent", "Usage", "PRICES",
     "Found", "ProviderGrounder", "Resolver", "match_ax", "make_backend", "DEFAULT_LIVE",
 ]
 

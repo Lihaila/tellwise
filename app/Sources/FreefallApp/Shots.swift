@@ -48,6 +48,11 @@ enum Shots {
             w.contentViewController = NSHostingController(rootView: OnboardingView(state: state, page: .screen))
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
+        case "settings-models":
+            state.provider = "Qwen"
+            state.model = "qwen3-vl-plus"
+            state.settingsPane = .models
+            w = AppWindows.make("settings", state: state)
         default:
             w = AppWindows.make(name, state: state)
         }

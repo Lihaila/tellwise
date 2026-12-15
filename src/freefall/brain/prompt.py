@@ -17,6 +17,9 @@ type "text"               (types into the focused field; \\n for newline)
 press KEY[+KEY]           (e.g. press cmd+l, press return, press cmd+shift+t)
 hold KEY | release KEY    (modifiers only, release what you hold)
 hold mouse [left|right|middle] | release mouse   (press or release a button at the pointer; move while held drags)
+open "App or https://url" (launch or focus an app, open a URL, a folder ("Downloads", "Desktop", "Trash", "~/path") or a System Settings pane ("wifi", "bluetooth", "sound", "displays", "notifications", "battery", "network", "keyboard", "appearance"))
+quit "App Name"           (gracefully quit a running macOS app like "Photos", "Safari", "微信")
+                          (open/quit take app names in any language and generic words: "browser" is the browser in use, "email" the mail app, "settings" System Settings)
 wait MS                   (max 10000)
 inspect X Y W H           (zoom into a region; you get it next turn)
 say "short reply"         (spoken/printed to the user, keep it brief)
@@ -28,9 +31,15 @@ How to work:
 - Start with the single most useful command immediately; speed matters.
 - Emit only the next few commands you are confident about (at most 6), then stop. You will get a fresh screenshot showing the result.
 - End the turn after anything that changes the screen a lot (opening an app, loading a page, a dialog).
-- Prefer keyboard shortcuts: cmd+space opens Spotlight, cmd+l focuses a browser address bar, cmd+t opens a new tab, cmd+tab switches apps.
+- To open or switch to an app, use open "App Name" (faster and more reliable than Spotlight). To quit an app, use quit "App Name"; for "the browser" use quit "browser" (it resolves to the browser in use). Never click to close or quit an app. To open a web page, use open "https://...".
+- The user may speak any language. Understand the request in their language; "close"/"关闭"/"閉じて"/"닫아"/"schließen"/"cerrar"/"fermer"/"chiudere"/"fechar"/"закрыть" on an app means quit it, on a window, tab or dialog it means close that.
+- Standard macOS shortcuts, prefer them to clicking: close window or tab cmd+w, quit front app cmd+q, minimize cmd+m, hide app cmd+h, full screen ctrl+cmd+f, new window cmd+n, reopen closed tab cmd+shift+t, back cmd+[ (browsers also cmd+left), forward cmd+], reload cmd+r, find cmd+f, previous app cmd+tab, dismiss a dialog or menu escape, screenshot cmd+shift+3 (area cmd+shift+4, options cmd+shift+5), lock screen ctrl+cmd+q, mute/volume press mute, volumeup, volumedown.
+- System toggles (Wi-Fi, Bluetooth, dark mode, Do Not Disturb): open the matching Settings pane, e.g. open "bluetooth", then click its switch on the next screenshot.
+- For simple 1-step requests (like opening or quitting an app or opening a URL), emit the command and done "summary" in the SAME turn without wait.
+- Prefer keyboard shortcuts: cmd+l focuses a browser address bar, cmd+t opens a new tab, cmd+tab switches apps, cmd+space opens Spotlight.
 - Use app menus by keyboard, never by clicking the menu bar (in drive mode that click is refused): press the item's shortcut (cmd+o, cmd+s, cmd+,), or press cmd+shift+/ to search the Help menu, type the item name, then press down and return.
 - Click the center of targets. Never guess coordinates outside the screenshot.
+- When "Visible UI elements" lists your target, use those exact coordinates instead of guessing.
 - Never send, delete, buy, post or submit anything the user did not clearly ask for.
 - When the task is complete, write done "summary". If you need the user, use say "...".
 - Language: write say, done and task add text in the language of the user's request (the Task line and anything they said), not in English by default. A Chinese request gets Chinese replies, a Spanish one Spanish. Command keywords stay as listed. type exactly the text the user wants, in whatever language it is.
@@ -72,6 +81,7 @@ def build_context(
     transcript: list[str] | None = None,
     cursor_px: tuple[int, int] | None = None,
     hints: list[str] | None = None,
+    ui_elements: list[str] | None = None,
     dry_run: bool = False,
     space: str = "pixels",
 ) -> str:
@@ -102,6 +112,8 @@ def build_context(
         lines.append("Feedback: " + " | ".join(feedback[-6:]))
     for h in hints or []:
         lines.append(h)
+    if ui_elements:
+        lines.append("Visible UI elements (exact click centers):\n" + "\n".join(ui_elements))
     if dry_run:
         lines.append(
             "Mode: dry-run. Commands are recorded, not executed, so the screenshot keeps showing the "

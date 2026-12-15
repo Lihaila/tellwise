@@ -456,10 +456,88 @@ import Testing
         #expect(b.expired(at: 10))
     }
 
+    @MainActor @Test func idleListeningLabelIsSuppressedWhenMicIsOff() throws {
+        let overlay = OverlayController()
+        let s = ClientSession(config: SessionConfig(), overlay: overlay)
+        var micOn = false
+        s.isMicActive = { micOn }
+        var labels = [String]()
+        s.events.label = { labels.append($0.label) }
+        let env = Envelope(type: EventType.labelUpdated, ts: 1, data: try JSONValue.from(LabelUpdated(label: "Listening")))
+
+        s.handle(env)
+        #expect(overlay.model.state == .idle)
+        #expect(overlay.model.labelText.isEmpty)
+        #expect(labels == ["Idle"])
+
+        micOn = true
+        s.handle(env)
+        #expect(overlay.model.state == .listening)
+        #expect(labels == ["Idle", "Listening"])
+    }
+
     @Test func keyboardLayoutResolvesNamedKeysToFixedCodes() {
         #expect(KeyboardLayout.shared.resolve("return") == 36)
         #expect(KeyboardLayout.shared.resolve("escape") == 53)
         // character keys resolve through the live layout to some code that types them
         if let a = KeyboardLayout.shared.resolve("a") { #expect(a < 128) }
+    }
+}
+
+/// Spoken app names, folders and settings in every supported language.
+@Suite struct AppVocabularyTests {
+    @Test func normalisesArticlesParticlesAndSuffixes() {
+        #expect(AppVocabulary.key("the Browser") == "browser")
+        #expect(AppVocabulary.key("den Browser") == "browser")
+        #expect(AppVocabulary.key("el navegador") == "navegador")
+        #expect(AppVocabulary.key("les téléchargements") == "téléchargements")
+        #expect(AppVocabulary.key("ブラウザを") == "ブラウザ")
+        #expect(AppVocabulary.key("下载文件夹") == "下载")
+        #expect(AppVocabulary.key("Slack app") == "slack")
+    }
+
+    @Test func genericWordsInEveryLanguage() {
+        for w in ["browser", "浏览器", "瀏覽器", "ブラウザ", "브라우저", "den Browser", "el navegador",
+                  "le navigateur", "il browser", "o navegador", "браузер"] {
+            #expect(AppVocabulary.genericKind(w) == .browser, "\(w)")
+        }
+        for w in ["settings", "设置", "設定", "설정", "Einstellungen", "ajustes", "réglages",
+                  "impostazioni", "configurações", "настройки", "system preferences"] {
+            #expect(AppVocabulary.genericKind(w) == .settings, "\(w)")
+        }
+        #expect(AppVocabulary.genericKind("Safari") == nil)
+    }
+
+    @Test func foldersAndSettingsPanes() {
+        #expect(AppVocabulary.place("downloads")?.url.lastPathComponent == "Downloads")
+        #expect(AppVocabulary.place("ダウンロード")?.url.lastPathComponent == "Downloads")
+        #expect(AppVocabulary.place("废纸篓")?.url.lastPathComponent == ".Trash")
+        #expect(AppVocabulary.place("蓝牙")?.url.absoluteString == "x-apple.systempreferences:com.apple.BluetoothSettings")
+        #expect(AppVocabulary.place("wifi")?.url.absoluteString == "x-apple.systempreferences:com.apple.wifi-settings-extension")
+        #expect(AppVocabulary.place("home") == nil)  // that is the Home app
+    }
+
+    @Test func localisedAppNames() {
+        #expect(AppVocabulary.appName("Notizen") == "Notes")
+        #expect(AppVocabulary.appName("メモ") == "Notes")
+        #expect(AppVocabulary.appName("크롬") == "Google Chrome")
+        #expect(AppVocabulary.appName("计算器") == "Calculator")
+        #expect(AppVocabulary.appName("vs code") == "Visual Studio Code")
+    }
+
+    @Test func looseMatchNeedsWholeWords() {
+        #expect(Apps.looseMatch("word", "microsoft word"))
+        #expect(Apps.looseMatch("zoom", "zoom.us"))
+        #expect(Apps.looseMatch("网易云", "网易云音乐"))
+        #expect(!Apps.looseMatch("it", "linearity curve"))
+        #expect(!Apps.looseMatch("wifi", "wifiagent"))
+        #expect(!Apps.looseMatch("note", "notes"))
+    }
+
+    @Test func bareDomainsBecomeHTTPS() {
+        #expect(Executor.bareDomainURL("google.com")?.absoluteString == "https://google.com")
+        #expect(Executor.bareDomainURL("www.youtube.com/watch")?.absoluteString == "https://www.youtube.com/watch")
+        #expect(Executor.bareDomainURL("Safari") == nil)
+        #expect(Executor.bareDomainURL("v1.2") == nil)
     }
 }

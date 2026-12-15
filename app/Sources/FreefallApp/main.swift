@@ -8,21 +8,101 @@ import SwiftUI
 // Tellwise: menu-bar app. The companion lives on screen; this shell is the quiet
 // utility around it (popover, onboarding, settings, history).
 //
-//   Freefall.app                      normal launch
+//   Tellwise.app                      normal launch
 //   FreefallApp --shot popover|onboarding|settings|history [--theme light|dark] [--frame-file PATH]
 //                                     render one window with sample data for screenshots
 //                                     (no brain connection, no microphone, no prompts)
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+final class MenuBarPanel: NSPanel {
+    var onEscape: (() -> Void)?
+
+    init() {
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: 360, height: 320),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        level = .statusBar
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        isReleasedWhenClosed = false
+        hidesOnDeactivate = false
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+    }
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    override func cancelOperation(_ sender: Any?) {
+        onEscape?()
+    }
+}
+
+private struct PopoverHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        let next = nextValue()
+        if next > 0 { value = next }
+    }
+}
+
+private struct MenuBarPopoverContainer: View {
+    @ObservedObject var state: AppState
+    var openSettings: () -> Void
+    var openHistory: () -> Void
+    var maxHeight: CGFloat
+    var onHeightChange: (CGFloat) -> Void
+
+    var body: some View {
+        let solid = Theme.Accessibility.reduceTransparency || Theme.Accessibility.increaseContrast
+        ScrollView(.vertical, showsIndicators: false) {
+            PopoverView(state: state, openSettings: openSettings, openHistory: openHistory)
+                .fixedSize(horizontal: false, vertical: true)
+                .background(GeometryReader { g in
+                    Color.clear.preference(key: PopoverHeightKey.self, value: g.size.height)
+                })
+        }
+        .frame(width: 360)
+        .frame(maxHeight: maxHeight)
+        .background {
+            if solid {
+                RoundedRectangle(cornerRadius: Theme.Radius.popover, style: .continuous).fill(P.surface)
+            } else {
+                RoundedRectangle(cornerRadius: Theme.Radius.popover, style: .continuous).fill(.regularMaterial)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.popover, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.Radius.popover, style: .continuous)
+                .stroke(P.hairline, lineWidth: 0.75)
+        )
+        .onPreferenceChange(PopoverHeightKey.self) { h in
+            if h > 0 { onHeightChange(h) }
+        }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let state = AppState.shared
     var statusItem: NSStatusItem?
-    let popover = NSPopover()
+    let panel = MenuBarPanel()
+    private var panelHost: NSHostingController<MenuBarPopoverContainer>?
+    var pinnedTopY: CGFloat = 0
+    var panelMaxHeight: CGFloat = 680
+    var lastMeasuredHeight: CGFloat = 340
+    var outsideClickMonitor: Any?
     var windows: [String: NSWindow] = [:]
-    var hotkey: Hotkey?
+    var talkMonitor: TalkHotkeyMonitor?
     var talkKeyObserver: AnyCancellable?
-    var labelObserver: Any?
+    var labelObserver: AnyCancellable?
+    var captureVisibilityObserver: AnyCancellable?
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        installMainMenu()
+        Apps.trackExternalApps()
+
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = StatusIcon.image(running: false)
         item.button?.target = self
@@ -30,41 +110,209 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         item.button?.setAccessibilityLabel("Tellwise")
         statusItem = item
 
-        popover.behavior = .transient
-        popover.delegate = self
-        popover.contentViewController = NSHostingController(rootView: PopoverView(
-            state: state, openSettings: { [weak self] in self?.show("settings") }, openHistory: { [weak self] in self?.show("history") }))
+        panel.delegate = self
+        panel.onEscape = { [weak self] in self?.closePopover() }
+        panel.sharingType = state.letModelSeeFreefall ? .readOnly : .none
+        captureVisibilityObserver = state.$letModelSeeFreefall.sink { [weak self] visible in
+            self?.panel.sharingType = visible ? .readOnly : .none
+        }
+
+        state.onTaskSubmitted = { [weak self] in
+            guard let self else { return }
+            self.closePopover()
+            let hasVisibleWindow = self.windows.values.contains { $0.isVisible }
+            if !hasVisibleWindow {
+                NSApp.hide(nil)
+            }
+        }
+        state.onOpenSettings = { [weak self] pane in
+            guard let self else { return }
+            self.state.settingsPane = pane
+            self.show("settings")
+        }
 
         state.overlay.model.visible = state.showBuddy
         state.overlay.model.followPointer = state.followCursor
+        state.overlay.model.onStop = { [weak self] in self?.state.stop() }
         state.overlay.show()
         labelObserver = state.$label.sink { [weak self] s in
             self?.statusItem?.button?.image = StatusIcon.image(running: s != .idle)
             self?.statusItem?.button?.setAccessibilityLabel(s == .idle ? "Tellwise" : L("Tellwise, \(s.word)"))
         }
 
-        talkKeyObserver = state.$talkKey.sink { [weak self] key in
-            guard let self else { return }
-            self.hotkey = nil  // unregister the old chord first
-            self.hotkey = Hotkey(keyCode: UInt32(kVK_Space), modifiers: key.carbonModifiers,
-                                 down: { [weak self] in self?.state.startListening() },
-                                 up: { [weak self] in self?.state.stopListening() })
+        talkKeyObserver = Publishers.CombineLatest4(state.$talkKey, state.$customTalkKeyCode, state.$customTalkModifiers, state.$talkMode)
+            .sink { [weak self] key, code, mods, mode in
+                guard let self else { return }
+                self.talkMonitor = nil  // unregister old shortcut first
+                let mon = TalkHotkeyMonitor(
+                    key: key, customCode: code, customMods: mods, toggleMode: mode == "toggle",
+                    down: { [weak self] in self?.state.startListening() },
+                    up: { [weak self] in self?.state.stopListening() },
+                    onToggle: { [weak self] in
+                        guard let self else { return }
+                        self.state.setLive(!self.state.live)
+                    }
+                )
+                self.talkMonitor = mon
+                self.state.hotkeyConflict = mon.conflict
+            }
+        if !state.onboarded {
+            show("onboarding")
+        } else {
+            state.connect()
+            if UserDefaults.standard.bool(forKey: "reopenToSettings") {
+                UserDefaults.standard.removeObject(forKey: "reopenToSettings")
+                show("settings")
+            }
         }
-        if !state.onboarded { show("onboarding") } else { state.connect() }
     }
 
     func applicationWillTerminate(_ n: Notification) {
+        removeOutsideClickMonitor()
         state.session?.close()
         state.brain.stop()  // only stops a brain this app started
     }
 
+    func windowDidResignKey(_ notification: Notification) {
+        guard (notification.object as? NSWindow) === panel, panel.isVisible else { return }
+        if let btnWin = statusItem?.button?.window, btnWin.frame.contains(NSEvent.mouseLocation) {
+            return  // togglePopover() is handling this click
+        }
+        closePopover()
+    }
+
+    private func installOutsideClickMonitor() {
+        removeOutsideClickMonitor()
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            guard let self, self.panel.isVisible else { return }
+            let loc = NSEvent.mouseLocation
+            if self.panel.frame.contains(loc) { return }
+            if let btnWin = self.statusItem?.button?.window, btnWin.frame.contains(loc) { return }
+            self.closePopover()
+        }
+    }
+
+    private func removeOutsideClickMonitor() {
+        if let mon = outsideClickMonitor {
+            NSEvent.removeMonitor(mon)
+            outsideClickMonitor = nil
+        }
+    }
+
+    private func closePopover() {
+        removeOutsideClickMonitor()
+        panel.orderOut(nil)
+    }
+
+    private func layoutPanel(height rawHeight: CGFloat, repositionX: Bool) {
+        let clampedH = min(max(rawHeight, 180), panelMaxHeight)
+        lastMeasuredHeight = clampedH
+        let width: CGFloat = 360
+        let screen = statusItem?.button?.window?.screen ?? NSScreen.main ?? NSScreen.screens.first
+        let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        var x = panel.frame.origin.x
+        if repositionX {
+            let btnFrame = statusItem?.button?.window?.frame
+            let anchorMidX = btnFrame?.midX ?? (visible.maxX - width / 2 - 12)
+            x = min(max(anchorMidX - width / 2, visible.minX + 8), visible.maxX - width - 8)
+        }
+        // Pin the top edge directly under the menu bar so dynamic height changes
+        // expand downward and never creep upward above the menu bar.
+        let topY = min(pinnedTopY, visible.maxY - 4)
+        let y = max(visible.minY + 8, topY - clampedH)
+        let finalH = min(clampedH, max(160, topY - y))
+        let target = NSRect(x: x.rounded(), y: y.rounded(), width: width, height: finalH.rounded())
+        if abs(panel.frame.origin.x - target.origin.x) > 0.5
+            || abs(panel.frame.origin.y - target.origin.y) > 0.5
+            || abs(panel.frame.height - target.height) > 0.5
+            || abs(panel.frame.width - target.width) > 0.5
+        {
+            panel.setFrame(target, display: true)
+        }
+    }
+
+    /// Standard App, Edit and Window menus so Cmd+V/C/X/A/Z/W/Q work in every
+    /// TextField and SecureField (accessory apps have no default main menu).
+    private func installMainMenu() {
+        let mainMenu = NSMenu()
+
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu(title: "Tellwise")
+        let settingsItem = NSMenuItem(title: L("Settings"), action: #selector(openSettingsMenu), keyEquivalent: ",")
+        settingsItem.target = self
+        appMenu.addItem(settingsItem)
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: L("Quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        mainMenu.addItem(appItem)
+
+        let editItem = NSMenuItem()
+        let editMenu = NSMenu(title: L("Edit"))
+        editMenu.addItem(withTitle: L("Undo"), action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = NSMenuItem(title: L("Redo"), action: Selector(("redo:")), keyEquivalent: "Z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        editMenu.addItem(redo)
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: L("Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: L("Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: L("Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: L("Delete"), action: #selector(NSText.delete(_:)), keyEquivalent: "")
+        editMenu.addItem(withTitle: L("Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = editMenu
+        mainMenu.addItem(editItem)
+
+        let windowItem = NSMenuItem()
+        let windowMenu = NSMenu(title: L("Window"))
+        windowMenu.addItem(withTitle: L("Close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        windowMenu.addItem(withTitle: L("Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windowItem.submenu = windowMenu
+        mainMenu.addItem(windowItem)
+
+        NSApp.mainMenu = mainMenu
+    }
+
+    @objc func openSettingsMenu() {
+        show("settings")
+    }
+
     @objc func togglePopover() {
         guard let b = statusItem?.button else { return }
-        if popover.isShown { popover.performClose(nil) } else { popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY) }
+        if panel.isVisible {
+            closePopover()
+            return
+        }
+        let screen = b.window?.screen ?? NSScreen.main ?? NSScreen.screens.first
+        let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let btnMinY = b.window?.frame.minY ?? visible.maxY
+        pinnedTopY = min(btnMinY - 6, visible.maxY - 4)
+        panelMaxHeight = max(300, pinnedTopY - visible.minY - 12)
+
+        let root = MenuBarPopoverContainer(
+            state: state,
+            openSettings: { [weak self] in self?.show("settings") },
+            openHistory: { [weak self] in self?.show("history") },
+            maxHeight: panelMaxHeight,
+            onHeightChange: { [weak self] h in
+                DispatchQueue.main.async {
+                    guard let self, self.panel.isVisible else { return }
+                    self.layoutPanel(height: h, repositionX: false)
+                }
+            }
+        )
+        let host = NSHostingController(rootView: root)
+        panelHost = host
+        panel.contentViewController = host
+        host.view.layoutSubtreeIfNeeded()
+        let measured = host.view.fittingSize.height
+        layoutPanel(height: measured > 100 ? measured : lastMeasuredHeight, repositionX: true)
+
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        installOutsideClickMonitor()
     }
 
     func show(_ name: String) {
-        popover.performClose(nil)
+        closePopover()
         if let w = windows[name] {
             w.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
@@ -119,7 +367,7 @@ enum AppWindows {
     }
 }
 
-/// Menu-bar icon: Speech-bubble outline as a template image, plus a canopy dot while a task runs.
+/// Menu-bar icon: Speech-bubble outline as a template image, filled when busy.
 enum StatusIcon {
     /// Always a template image, so macOS tints it for a light or dark menu bar.
     /// Busy: the bubble is filled and the pointer cut out of it.
@@ -162,6 +410,7 @@ enum StatusIcon {
 final class Hotkey {
     var ref: EventHotKeyRef?
     var handler: EventHandlerRef?
+    var registerStatus: OSStatus = noErr
     let down: () -> Void
     let up: () -> Void
 
@@ -177,7 +426,8 @@ final class Hotkey {
             if GetEventKind(event) == UInt32(kEventHotKeyPressed) { hk.down() } else { hk.up() }
             return noErr
         }, 2, &types, me, &handler)
-        RegisterEventHotKey(keyCode, modifiers, EventHotKeyID(signature: OSType(0x4646_4C4C), id: 1), GetApplicationEventTarget(), 0, &ref)
+        registerStatus = RegisterEventHotKey(keyCode, modifiers, EventHotKeyID(signature: OSType(0x4646_4C4C), id: 1),
+                                             GetApplicationEventTarget(), 0, &ref)
     }
 
     deinit {

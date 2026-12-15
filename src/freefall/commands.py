@@ -25,18 +25,18 @@ from .act.keys import MODIFIERS, normalize_key, parse_combo
 
 VERBS = {
     "move", "click", "double", "drag", "scroll", "type", "press", "hold", "release",
-    "wait", "inspect", "say", "done", "task", "note", "point",
+    "wait", "inspect", "say", "done", "task", "note", "point", "open", "quit",
 }
 VERB_ALIASES = {
     "doubleclick": "double", "double_click": "double", "dblclick": "double",
     "rightclick": "click", "right_click": "click", "mouse_move": "move", "hover": "move",
     "key": "press", "hotkey": "press", "keypress": "press", "sleep": "wait",
-    "finish": "done", "write": "type",
+    "finish": "done", "write": "type", "launch": "open", "closeapp": "quit",
 }
 # Commands that change the outside world (used by safety and timing).
-MUTATING = {"click", "double", "drag", "type", "press", "hold", "scroll"}
+MUTATING = {"click", "double", "drag", "type", "press", "hold", "scroll", "open", "quit"}
 POINTER = {"move", "click", "double", "drag", "scroll", "inspect"}
-STRING_VERBS = {"type", "say", "done", "note", "point"}
+STRING_VERBS = {"type", "say", "done", "note", "point", "open", "quit"}
 MAX_WAIT_MS = 10_000
 MAX_TYPE_CHARS = 2_000
 MAX_POINT_CHARS = 200
@@ -154,6 +154,19 @@ def parse_line(line: str, *, width: int | None = None, height: int | None = None
             return bad(f"type text longer than {MAX_TYPE_CHARS} chars")
         if verb == "point" and not (text.strip() and len(text) <= MAX_POINT_CHARS and text.isprintable()):
             return bad(f"point needs one short instruction (1-{MAX_POINT_CHARS} printable chars)")
+        if verb == "open":
+            target = text.strip()
+            if not target or len(target) > 300 or not target.isprintable():
+                return bad("open needs an app name or https URL")
+            scheme_match = re.match(r"^([A-Za-z][A-Za-z0-9+.-]*):", target)
+            if scheme_match and scheme_match.group(1).lower() not in {"http", "https"}:
+                return bad("open only allows app names or http/https URLs")
+            return Command("open", {"target": target}, raw, index)
+        if verb == "quit":
+            target = text.strip()
+            if not target or len(target) > 200 or not target.isprintable():
+                return bad("quit needs an app name")
+            return Command("quit", {"target": target}, raw, index)
         return Command(verb, {"text": text}, raw, index)
 
     tokens = [t for t in re.split(r"[\s,]+", rest) if t]
@@ -399,6 +412,10 @@ def coordinate_space(provider, override: str | None = None) -> str:
 def model_space(model: str) -> str:
     """Convention by model id, for adapters that serve many vendors' models."""
     m = model.lower()
-    # Gemini, Qwen3-VL, GLM-V and Doubao Seed vision models are trained to
+    # Gemini, Qwen3-VL, GLM-V and Doubao vision/Seed models are trained to
     # point on a 0-1000 grid; the rest answer in pixels.
-    return NORM1000 if any(k in m for k in ("gemini", "qwen3", "glm", "doubao-seed", "seed-")) else PIXELS
+    if any(k in m for k in ("gemini", "qwen3", "glm", "doubao-seed", "seed-")):
+        return NORM1000
+    if "doubao" in m and "vision" in m:
+        return NORM1000
+    return PIXELS

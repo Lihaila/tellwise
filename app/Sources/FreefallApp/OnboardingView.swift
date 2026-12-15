@@ -20,26 +20,58 @@ struct OnboardingView: View {
     @State var replied = false
     @State var keyDraft = ""
     @State var keySaved = false
+    @State var showKey = false
+    @State var saveFailed = false
     var finish: () -> Void = {}
 
     var body: some View {
-        VStack(spacing: 0) {
-            art.frame(height: page == .sayHi ? 260 : page == .model ? 160 : 200).clipped()
-            VStack(alignment: .leading, spacing: 0) {
-                progress.padding(.bottom, 14)
-                content
-                Spacer(minLength: 0)
+        ZStack(alignment: .topTrailing) {
+            VStack(spacing: 0) {
+                art.frame(height: page == .sayHi ? 260 : page == .model ? 160 : 200).clipped()
+                VStack(alignment: .leading, spacing: 0) {
+                    progress.padding(.bottom, 14)
+                    content
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 32)
+                .padding(.top, 18)
+                .padding(.bottom, 22)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 32)
-            .padding(.top, 18)
-            .padding(.bottom, 22)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Menu {
+                ForEach(AppLanguage.all) { lang in
+                    Button {
+                        state.uiLanguage = lang.code
+                        reopen()
+                    } label: {
+                        let title = lang.code.isEmpty ? L("Same as the Mac") : lang.nativeName
+                        if state.uiLanguage == lang.code {
+                            Label(title, systemImage: "checkmark")
+                        } else {
+                            Text(title)
+                        }
+                    }
+                }
+            } label: {
+                Image(systemName: "globe")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Color.black.opacity(0.65))
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(Color.white.opacity(0.65)))
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .padding(.top, 10)
+            .padding(.trailing, 12)
+            .help(L("UI language"))
         }
         .frame(width: 540, height: 470)
         .background(P.surface)
         .ignoresSafeArea()
         .animation(Theme.Motion.soft, value: page)
         .onAppear { perms.poll() }
+        .onDisappear { perms.stop() }
         .onChange(of: granted) { _, g in
             if g, isPermissionPage {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { next() }
@@ -120,14 +152,16 @@ struct OnboardingView: View {
         } else if page == .tryIt {
             tryIt
         } else if page == .sayHi {
-            HStack(spacing: 8) {
-                ForEach(state.talkKey.caps, id: \.0) { cap in
-                    keycap(cap.0, cap.1, lit: state.listening)
-                    Text("+").font(T.body).foregroundStyle(P.ink3)
+            let caps = state.talkKeyCaps
+            if !caps.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(Array(caps.enumerated()), id: \.offset) { idx, cap in
+                        if idx > 0 { Text("+").font(T.body).foregroundStyle(P.ink3) }
+                        keycap(cap.small, cap.main, lit: state.listening, wide: cap.wide)
+                    }
                 }
-                keycap(nil, "space", lit: state.listening, wide: true)
+                .padding(.bottom, 16)
             }
-            .padding(.bottom, 16)
             HStack(spacing: 10) {
                 Button(replied ? "Start using Tellwise" : "Start using Tellwise") {
                     state.onboarded = true
@@ -177,8 +211,9 @@ struct OnboardingView: View {
                 state.provider = name
                 state.model = BrainLaunch.provider(named: name).defaultModel
                 keyDraft = ""
+                saveFailed = false
             })) {
-                ForEach(BrainLaunch.providers, id: \.name) { Text($0.name).tag($0.name) }
+                ForEach(BrainLaunch.providers, id: \.name) { Text(L(dynamic: $0.name)).tag($0.name) }
             }
             .labelsHidden().frame(width: 130)
             .accessibilityLabel("Provider")
@@ -187,23 +222,53 @@ struct OnboardingView: View {
         }
         .padding(.bottom, 8)
         if let account = chosen.keyAccount {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 if hasKey && keyDraft.isEmpty {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(P.landed).font(.system(size: 12))
                     Text("\(account) saved in Keychain").font(T.callout).foregroundStyle(P.ink2)
                     Spacer()
                     Button("Replace") { KeychainStore.delete(account: account); keySaved.toggle() }.buttonStyle(LinkButton())
                 } else {
-                    SecureField("Paste your \(chosen.name) key", text: $keyDraft).textFieldStyle(.roundedBorder)
-                        .onSubmit(saveKey)
-                    Button("Save", action: saveKey).buttonStyle(SecondaryButton()).disabled(keyDraft.isEmpty)
+                    Group {
+                        if showKey {
+                            TextField("Paste your \(chosen.name) key", text: $keyDraft)
+                        } else {
+                            SecureField("Paste your \(chosen.name) key", text: $keyDraft)
+                        }
+                    }
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(saveKey)
+                    Button { showKey.toggle() } label: {
+                        Image(systemName: showKey ? "eye.slash" : "eye")
+                            .font(.system(size: 12)).foregroundStyle(P.ink2)
+                    }
+                    .buttonStyle(.plain)
+                    .help(showKey ? L("Hide key") : L("Show key"))
+                    Button("Paste") {
+                        if let s = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                           !s.isEmpty
+                        {
+                            keyDraft = s
+                            saveFailed = false
+                        }
+                    }.buttonStyle(SecondaryButton())
+                    Button("Save", action: saveKey).buttonStyle(SecondaryButton()).disabled(keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
-            .padding(.bottom, 6)
+            .padding(.bottom, 4)
+            if saveFailed {
+                Text("Could not save to Keychain. Try again.").font(T.caption).foregroundStyle(P.cutaway).padding(.bottom, 4)
+            }
         }
-        Text(chosen.keyHint).font(T.caption).foregroundStyle(P.ink3).padding(.bottom, 12)
+        Text(L(dynamic: chosen.keyHint)).font(T.caption).foregroundStyle(P.ink3).padding(.bottom, 12)
         HStack(spacing: 10) {
-            Button("Continue") { next() }.buttonStyle(PrimaryButton())
+            Button("Continue") {
+                if !keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    saveKey()
+                    if saveFailed { return }
+                }
+                next()
+            }.buttonStyle(PrimaryButton())
             if !hasKey {
                 Button("Use the Demo model") {
                     state.provider = "Demo"
@@ -217,8 +282,10 @@ struct OnboardingView: View {
         guard let account = chosen.keyAccount else { return }
         let k = keyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !k.isEmpty else { return }
-        _ = KeychainStore.save(k, account: account)
+        saveFailed = !KeychainStore.saveReplacing(k, account: account)
+        guard !saveFailed else { return }
         keyDraft = ""
+        showKey = false
         keySaved.toggle()
         state.brainSettingsChanged()
     }

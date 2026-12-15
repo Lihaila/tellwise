@@ -9,9 +9,13 @@ import Testing
         #expect(BrainLaunch.spec(provider: "Demo", model: "") == "fake:demo")
         #expect(BrainLaunch.spec(provider: "openai", model: "gpt-6-luna") == "openai:gpt-6-luna")
         #expect(BrainLaunch.keyAccounts == ["OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY",
-                                             "DASHSCOPE_API_KEY", "MOONSHOT_API_KEY", "ZHIPUAI_API_KEY", "ARK_API_KEY", "DEEPSEEK_API_KEY"])
+                                             "DASHSCOPE_API_KEY", "MOONSHOT_API_KEY", "ZHIPUAI_API_KEY", "ARK_API_KEY", "DEEPSEEK_API_KEY",
+                                             "OPENAI_COMPATIBLE_API_KEY"])
         #expect(BrainLaunch.spec(provider: "Qwen", model: "") == "qwen:qwen-vl-max")
         #expect(BrainLaunch.spec(provider: "glm", model: "glm-4.6v") == "glm:glm-4.6v")
+        #expect(BrainLaunch.spec(provider: "Custom", model: "my-vl") == "openai-compatible:my-vl")
+        #expect(BrainLaunch.provider(named: "Custom").baseURLEnv == "FREEFALL_OPENAI_COMPATIBLE_BASE_URL")
+        #expect(BrainLaunch.provider(named: "Doubao").baseURLEnv == "FREEFALL_DOUBAO_BASE_URL")
         #expect(BrainLaunch.provider(named: "Demo").keyAccount == nil)
     }
 
@@ -78,5 +82,14 @@ import Testing
         #expect(BrainLaunch.explain(logTail: "PermissionError: ~/.freefall must be private (0700)", port: 1).contains("chmod 700"))
         #expect(BrainLaunch.explain(logTail: "boom\nValueError: bad provider\n\n", port: 1) == "The brain stopped: ValueError: bad provider")
         #expect(BrainLaunch.explain(logTail: "", port: 1).contains("brain.log"))
+    }
+
+    @Test func appLanguagesIncludeSystemAndAllElevenLocales() {
+        #expect(AppLanguage.all.first?.code == "")
+        #expect(AppLanguage.validCodes.contains("en"))
+        #expect(AppLanguage.validCodes.contains("zh-Hans"))
+        #expect(AppLanguage.validCodes.contains("zh-Hant"))
+        #expect(AppLanguage.validCodes.contains("ja"))
+        #expect(AppLanguage.all.count == 12)
     }
 }

@@ -144,8 +144,8 @@ public final class Executor {
             return Apps.find(name)?.processIdentifier
         }
         if let p = point, let pid = Apps.pidAt(p, excluding: [ownPID]) { return pid }
-        if let last = lastPID { return last }
-        if let f = Apps.frontmost?.processIdentifier, f != ownPID { return f }
+        if let last = lastPID, let app = NSRunningApplication(processIdentifier: last), !app.isTerminated { return last }
+        if let f = Apps.bestExternalApp?.processIdentifier, f != ownPID { return f }
         return nil
     }
 
@@ -166,9 +166,21 @@ public final class Executor {
         case .dryRun:
             held = planHeld
             for e in planned { try? poster.post(e, to: .system) }
+            if case .open(let target) = cmd {
+                return ExecOutcome(ok: true, via: "dry-run", postedAt: clock.now(), observed: ["open": target], planned: planned)
+            }
+            if case .quit(let target) = cmd {
+                return ExecOutcome(ok: true, via: "dry-run", postedAt: clock.now(), observed: ["quit": target], planned: planned)
+            }
             return ExecOutcome(ok: true, via: cmd.isMutating || cursor != nil ? "dry-run" : "noop", postedAt: clock.now(),
                                planned: planned, cursor: cursor)
         case .drive:
+            if case .open(let target) = cmd {
+                return openTarget(target, planned: planned)
+            }
+            if case .quit(let target) = cmd {
+                return quitTarget(target, planned: planned)
+            }
             // A release without a point (`release_mouse`) always goes through.
             if targetApp != nil, planned.contains(where: { $0.kind == .mouseDown || $0.kind == .scroll || ($0.kind == .mouseUp && $0.x != nil) }) {
                 // HID events land on the frontmost window under the point:
@@ -229,6 +241,19 @@ public final class Executor {
             guard let p = cursor, let pid = targetPID(at: p) else { return fail("no_target_app") }
             let node = AXNode.application(pid: pid).element(at: p)
             return ExecOutcome(ok: true, via: "ax-read", postedAt: clock.now(), observed: node?.summary ?? [:], planned: planned, cursor: cursor)
+        case .open(let target):
+            return openTarget(target, planned: planned)
+        case .quit(let target):
+            return quitTarget(target, planned: planned)
+        case .press(let keys) where targetApp == nil && Self.isSystemShortcut(keys):
+            // System shortcuts (Spotlight, App Switcher) never move the pointer and are ignored by CGEventPostToPid.
+            let t = clock.now()
+            do {
+                try postAll(planned, to: .system)
+            } catch {
+                return fail("\(error)")
+            }
+            return ExecOutcome(ok: true, via: "system-shortcut", postedAt: t, planned: planned)
         default:
             break
         }
@@ -275,9 +300,11 @@ public final class Executor {
             if n.isText {
                 let t = clock.now()
                 guard n.set(kAXFocusedAttribute, kCFBooleanTrue) else { return nil }
+                let didFocus = AXNode.application(pid: n.pid).focused.map { CFEqual($0.element, n.element) } ?? false
+                guard didFocus else { return nil }
                 lastFocused = n
                 var obs = n.summary
-                obs["focused"] = String(AXNode.application(pid: n.pid).focused.map { CFEqual($0.element, n.element) } ?? false)
+                obs["focused"] = "true"
                 return ExecOutcome(ok: true, via: "ax-focus", postedAt: t, observed: obs, planned: planned, cursor: cursor)
             }
             if AXNode.pressRoles.contains(n.role), n.actions.contains(kAXPressAction) {
@@ -330,6 +357,116 @@ public final class Executor {
         let t = clock.now()
         guard f.perform(action) else { return nil }
         return ExecOutcome(ok: true, via: "ax-confirm", postedAt: t, observed: f.summary, planned: planned)
+    }
+
+    // MARK: - Open app or URL
+
+    static func isSystemShortcut(_ keys: [String]) -> Bool {
+        let s = Set(keys)
+        return s == ["cmd", "space"] || s == ["cmd", "tab"] || s == ["cmd", "shift", "tab"]
+    }
+
+    func openTarget(_ target: String, planned: [OSEvent]) -> ExecOutcome {
+        if let restrict = targetApp {
+            return ExecOutcome(ok: false, error: "off_target_window: restricted to \(restrict)", via: "none", planned: planned)
+        }
+        let t = clock.now()
+        let lower = target.lowercased()
+        if lower.hasPrefix("https://") || lower.hasPrefix("http://") {
+            guard let url = URL(string: target) else {
+                return ExecOutcome(ok: false, error: "invalid_url: \(target)", via: "none", planned: planned)
+            }
+            let ok = NSWorkspace.shared.open(url)
+            return ExecOutcome(ok: ok, error: ok ? nil : "open_url_failed", via: "workspace-open", postedAt: t,
+                               observed: ["url": target], planned: planned)
+        }
+        if let place = AppVocabulary.place(target) ?? Self.placeURL(target) {
+            let ok = NSWorkspace.shared.open(place.url)
+            return ExecOutcome(ok: ok, error: ok ? nil : "open_failed: \(target)", via: "workspace-open", postedAt: t,
+                               observed: ["place": place.url.absoluteString], planned: planned)
+        }
+        if let web = Self.bareDomainURL(target) {
+            let ok = NSWorkspace.shared.open(web)
+            return ExecOutcome(ok: ok, error: ok ? nil : "open_url_failed", via: "workspace-open", postedAt: t,
+                               observed: ["url": web.absoluteString], planned: planned)
+        }
+        if let running = Apps.find(target) {
+            running.activate()
+            lastPID = running.processIdentifier
+            return ExecOutcome(ok: true, via: "workspace-activate", postedAt: t,
+                               observed: ["app": running.localizedName ?? target], planned: planned)
+        }
+        guard let appURL = Apps.resolveAppURL(named: target) else {
+            return ExecOutcome(ok: false, error: "app_not_found: \(target)", via: "none", planned: planned)
+        }
+        let sem = DispatchSemaphore(value: 0)
+        var launched: NSRunningApplication?
+        var launchErr: Error?
+        let cfg = NSWorkspace.OpenConfiguration()
+        cfg.activates = true
+        NSWorkspace.shared.openApplication(at: appURL, configuration: cfg) { app, err in
+            launched = app
+            launchErr = err
+            sem.signal()
+        }
+        _ = sem.wait(timeout: .now() + 4)
+        if let launchErr {
+            return ExecOutcome(ok: false, error: "open_failed: \(launchErr.localizedDescription)", via: "none", planned: planned)
+        }
+        if let pid = launched?.processIdentifier { lastPID = pid }
+        return ExecOutcome(ok: true, via: "workspace-open", postedAt: t,
+                           observed: ["app": launched?.localizedName ?? appURL.deletingPathExtension().lastPathComponent],
+                           planned: planned)
+    }
+
+    /// A System Settings URL or an existing folder path the planner wrote.
+    static func placeURL(_ target: String) -> AppVocabulary.Place? {
+        let t = target.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.lowercased().hasPrefix("x-apple.systempreferences:"), let u = URL(string: t) {
+            return .settingsPane(u)
+        }
+        guard t.hasPrefix("/") || t.hasPrefix("~/") else { return nil }
+        let path = (t as NSString).expandingTildeInPath
+        var isDir: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue else { return nil }
+        return .folder(URL(fileURLWithPath: path))
+    }
+
+    /// "google.com", "www.youtube.com/watch" -> https URL. Not app names
+    /// like "zoom.us" that are installed apps.
+    static func bareDomainURL(_ target: String) -> URL? {
+        let t = target.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard t.range(of: #"^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(/\S*)?$"#, options: .regularExpression) != nil,
+              Apps.resolveAppURL(named: t, exactOnly: true) == nil
+        else { return nil }
+        return URL(string: "https://" + t)
+    }
+
+    func quitTarget(_ target: String, planned: [OSEvent]) -> ExecOutcome {
+        if let restrict = targetApp {
+            return ExecOutcome(ok: false, error: "off_target_window: restricted to \(restrict)", via: "none", planned: planned)
+        }
+        let t = clock.now()
+        if let running = Apps.find(target) {
+            // Finder, ourselves, and system agents (Control Center, Dock,
+            // Notification Center) are never quit by voice.
+            if running.processIdentifier == ownPID || running.bundleIdentifier == "com.apple.finder"
+                || running.activationPolicy != .regular
+            {
+                return ExecOutcome(ok: false, error: "quit_failed: cannot quit \(running.localizedName ?? target)", via: "none", planned: planned)
+            }
+            let ok = running.terminate()
+            return ExecOutcome(ok: ok, error: ok ? nil : "quit_failed: \(target)", via: "workspace-quit", postedAt: t,
+                               observed: ["app": running.localizedName ?? target], planned: planned)
+        }
+        // If it's a real installed app that simply isn't running, treat as already closed.
+        // Exact names only: a loose guess here would report success for an app
+        // the user never meant ("close it" must not match "Linearity Curve").
+        if let appURL = Apps.resolveAppURL(named: target, exactOnly: true) {
+            return ExecOutcome(ok: true, via: "already-closed", postedAt: t,
+                               observed: ["app": appURL.deletingPathExtension().lastPathComponent], planned: planned)
+        }
+        return ExecOutcome(ok: false, error: "app_not_found: \(target)", via: "none", planned: planned)
     }
 
     // MARK: - Stop

@@ -196,12 +196,210 @@ public enum AXPermission {
 
 /// Finding running apps by name or bundle id.
 public enum Apps {
+    private static let lock = NSLock()
+    private static var _lastExternalPID: pid_t?
+    private static var trackingObserver: NSObjectProtocol?
+
+    /// Remember the last non-Tellwise app the user activated so commands still
+    /// know where to go if the Tellwise popover is momentarily frontmost.
+    public static func trackExternalApps() {
+        lock.lock()
+        let already = trackingObserver != nil
+        lock.unlock()
+        guard !already else { return }
+        let own = ProcessInfo.processInfo.processIdentifier
+        if let f = NSWorkspace.shared.frontmostApplication, f.processIdentifier != own {
+            lock.lock(); _lastExternalPID = f.processIdentifier; lock.unlock()
+        }
+        let obs = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { note in
+            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app.processIdentifier != own else { return }
+            lock.lock(); _lastExternalPID = app.processIdentifier; lock.unlock()
+        }
+        lock.lock(); trackingObserver = obs; lock.unlock()
+    }
+
+    public static var lastExternalPID: pid_t? {
+        lock.lock(); defer { lock.unlock() }
+        return _lastExternalPID
+    }
+
+    /// Frontmost app if it is not Tellwise, else the last external app that is still running.
+    public static var bestExternalApp: NSRunningApplication? {
+        let own = ProcessInfo.processInfo.processIdentifier
+        if let f = frontmost, f.processIdentifier != own { return f }
+        if let pid = lastExternalPID,
+           let app = NSRunningApplication(processIdentifier: pid),
+           !app.isTerminated
+        {
+            return app
+        }
+        return nil
+    }
+
+    /// Names to try for a spoken app name: the normalised words, then the
+    /// English bundle name from `AppVocabulary` (any supported language).
+    private static func normalizedCandidates(for raw: String) -> [String] {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !trimmed.isEmpty else { return [] }
+        var out: [String] = []
+        func add(_ s: String) {
+            let v = s.hasSuffix(".app") ? String(s.dropLast(4)) : s
+            if !v.isEmpty, !out.contains(v) { out.append(v) }
+        }
+        add(trimmed)
+        add(AppVocabulary.key(raw))
+        if let mapped = AppVocabulary.appName(raw) { add(mapped.lowercased()) }
+        return out
+    }
+
+    public static func isGenericBrowser(_ raw: String) -> Bool {
+        AppVocabulary.genericKind(raw) == .browser
+    }
+
+    private static func handler(for scheme: String) -> URL? {
+        URL(string: "\(scheme)://example.com").flatMap { NSWorkspace.shared.urlForApplication(toOpen: $0) }
+    }
+
+    /// The app macOS opens https links with.
+    public static var defaultBrowserURL: URL? { handler(for: "https") }
+
+    /// The app macOS opens mailto links with.
+    public static var defaultMailURL: URL? {
+        URL(string: "mailto:someone@example.com").flatMap { NSWorkspace.shared.urlForApplication(toOpen: $0) }
+    }
+
+    private static func isBrowser(_ app: NSRunningApplication) -> Bool {
+        guard let url = app.bundleURL?.standardizedFileURL,
+              let probe = URL(string: "https://example.com") else { return false }
+        return NSWorkspace.shared.urlsForApplications(toOpen: probe)
+            .contains { $0.standardizedFileURL == url }
+    }
+
+    private static func running(at url: URL?) -> NSRunningApplication? {
+        guard let url = url?.standardizedFileURL else { return nil }
+        return NSWorkspace.shared.runningApplications.first { $0.bundleURL?.standardizedFileURL == url }
+    }
+
+    /// The browser the user means: the frontmost (or last used) app if it is a
+    /// browser, else the running default browser, else any running browser.
+    public static func runningBrowser() -> NSRunningApplication? {
+        if let app = bestExternalApp, isBrowser(app) { return app }
+        if let hit = running(at: defaultBrowserURL) { return hit }
+        return NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular }
+            .first(where: isBrowser)
+    }
+
+    private static let settingsBundleID = "com.apple.systempreferences"
+
+    /// The running app for a name in any supported language ("Chrome",
+    /// "ブラウザ", "Notizen", "设置"). Exact names only, never a substring.
     public static func find(_ nameOrBundle: String) -> NSRunningApplication? {
-        let q = nameOrBundle.lowercased()
+        switch AppVocabulary.genericKind(nameOrBundle) {
+        case .browser: return runningBrowser()
+        case .mail: return running(at: defaultMailURL)
+        case .settings:
+            return NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == settingsBundleID }
+        case nil: break
+        }
+        let candidates = normalizedCandidates(for: nameOrBundle)
+        guard !candidates.isEmpty else { return nil }
         let apps = NSWorkspace.shared.runningApplications
-        return apps.first { $0.bundleIdentifier?.lowercased() == q }
-            ?? apps.first { $0.localizedName?.lowercased() == q }
-            ?? apps.first { $0.executableURL?.lastPathComponent.lowercased() == q }
+        for q in candidates {
+            if let hit = apps.first(where: { $0.bundleIdentifier?.lowercased() == q })
+                ?? apps.first(where: { $0.localizedName?.lowercased() == q })
+                ?? apps.first(where: { $0.executableURL?.lastPathComponent.lowercased() == q })
+                ?? apps.first(where: { $0.bundleURL?.deletingPathExtension().lastPathComponent.lowercased() == q })
+            {
+                return hit
+            }
+        }
+        return nil
+    }
+
+    /// Whether `query` names `name` loosely: its whole words appear in order in
+    /// the name ("word" -> "Microsoft Word", "zoom" -> "zoom.us"), or, for
+    /// Chinese/Japanese/Korean, it is a 2+ character part of the name.
+    static func looseMatch(_ query: String, _ name: String) -> Bool {
+        guard query.count >= 3 || (query.count >= 2 && query.unicodeScalars.contains(where: isCJK)) else {
+            return false
+        }
+        if query.unicodeScalars.contains(where: isCJK) { return name.contains(query) }
+        let words = { (s: String) in s.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init) }
+        let q = words(query), n = words(name)
+        guard !q.isEmpty, q.count <= n.count else { return false }
+        for start in 0...(n.count - q.count) where Array(n[start..<start + q.count]) == q { return true }
+        return false
+    }
+
+    private static func isCJK(_ u: Unicode.Scalar) -> Bool {
+        (0x3040...0x30FF).contains(u.value) || (0x3400...0x9FFF).contains(u.value) || (0xAC00...0xD7AF).contains(u.value)
+    }
+
+    /// Background-only helpers (WiFiAgent, menu extras) are never what a
+    /// spoken app name means.
+    private static func isUserApp(_ url: URL) -> Bool {
+        guard let info = Bundle(url: url)?.infoDictionary else { return true }
+        let flag = { (k: String) -> Bool in
+            if let b = info[k] as? Bool { return b }
+            if let s = info[k] as? String { return s == "1" || s.lowercased() == "true" }
+            return false
+        }
+        return !flag("LSUIElement") && !flag("LSBackgroundOnly")
+    }
+
+    /// Locate an installed macOS app bundle by a name in any supported
+    /// language, or by bundle id. `exactOnly` skips the loose word match (used
+    /// where a wrong guess would report success, like quitting).
+    public static func resolveAppURL(named raw: String, exactOnly: Bool = false) -> URL? {
+        let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return nil }
+        switch AppVocabulary.genericKind(q) {
+        case .browser: return runningBrowser()?.bundleURL ?? defaultBrowserURL
+        case .mail: return defaultMailURL
+        case .settings: return NSWorkspace.shared.urlForApplication(withBundleIdentifier: settingsBundleID)
+        case nil: break
+        }
+        let candidates = normalizedCandidates(for: q)
+        if let running = find(q)?.bundleURL { return running }
+        if let byID = NSWorkspace.shared.urlForApplication(withBundleIdentifier: q) { return byID }
+
+        let fm = FileManager.default
+        let homeApps = fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications")
+        let userDirs = [
+            URL(fileURLWithPath: "/Applications"),
+            URL(fileURLWithPath: "/System/Applications"),
+            URL(fileURLWithPath: "/System/Applications/Utilities"),
+            URL(fileURLWithPath: "/Applications/Utilities"),
+            homeApps,
+        ]
+        // CoreServices holds Finder and friends, and many helper agents:
+        // only exact names count there.
+        let dirs = userDirs.map { ($0, true) } + [(URL(fileURLWithPath: "/System/Library/CoreServices"), false)]
+        var partialMatch: URL?
+        for (dir, allowLoose) in dirs {
+            guard let items = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else {
+                continue
+            }
+            for item in items where item.pathExtension.lowercased() == "app" {
+                let fileBase = item.deletingPathExtension().lastPathComponent.lowercased()
+                let displayRaw = fm.displayName(atPath: item.path).lowercased()
+                let display = displayRaw.hasSuffix(".app") ? String(displayRaw.dropLast(4)) : displayRaw
+                for ql in candidates {
+                    if fileBase == ql || display == ql { return item }
+                    if !exactOnly, allowLoose, partialMatch == nil,
+                       looseMatch(ql, fileBase) || looseMatch(ql, display),
+                       isUserApp(item)
+                    {
+                        partialMatch = item
+                    }
+                }
+            }
+        }
+        return partialMatch
     }
 
     public static var frontmost: NSRunningApplication? { NSWorkspace.shared.frontmostApplication }

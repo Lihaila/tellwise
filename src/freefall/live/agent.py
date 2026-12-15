@@ -35,10 +35,11 @@ Act with tools as soon as the request is clear, even mid-sentence; harmless step
 
 Tools:
 - act(lines): run Tellwise command lines in order, one per item:
+    open "Safari"      open "https://example.com"  (launch/focus an app or open a URL)
     click @"target"    double @"target"    move @"target"    scroll @"target" 0 5
     type "text"        press enter         press cmd+a       wait 300
   @"target" is a short description of a visible element ("search field", "Search button", "second result"); Tellwise locates it. A ref from find (@t1) also works. Never write pixel coordinates.
-  To fill a field: click @"the field", then type "text", then press enter if it should submit.
+  To open an app or webpage, prefer open "..." first. To fill a field: click @"the field", then type "text", then press enter if it should submit.
 - find(target): check whether an element exists and where; returns a ref like t1.
 - check(question): yes/no question about the current screen, answered by a fast verifier. Use it to confirm an outcome instead of guessing.
 - say(text): show a short message on screen (for things the user must read).
@@ -205,14 +206,22 @@ class LiveAgent:
 
     # ------------------------------------------------------------------- pumps
     async def _audio(self) -> None:
-        while True:
+        while not self.closed:
             pcm = await self.audio_q.get()
             if pcm is None:
                 return
             self.metrics.audio_s += len(pcm) / 2 / 24000
             if voiced(pcm):
                 self.last_voice_t = self.s.clock.now()
-            await self.backend.send_audio(pcm, 24000)
+            try:
+                await self.backend.send_audio(pcm, 24000)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                self.metrics.errors.append(f"audio: {exc}"[:200])
+                if self.closed:
+                    return
+                await asyncio.sleep(0.25)
 
     def frame_gap(self) -> float:
         """Seconds between frames right now (see __init__)."""
@@ -252,10 +261,18 @@ class LiveAgent:
             if self.backend.prefers_crops and prev is not None and frac < self.crop_below:
                 send, note = self._crop(f, img, box)
                 self.metrics.crops_sent += 1
-            if await self.backend.send_frame(send, note):
-                self.metrics.frames_sent += 1
-                last_sent = time.monotonic()
-                prev = img
+            try:
+                if await self.backend.send_frame(send, note):
+                    self.metrics.frames_sent += 1
+                    last_sent = time.monotonic()
+                    prev = img
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                self.metrics.errors.append(f"frame: {exc}"[:200])
+                if self.closed:
+                    return
+                await asyncio.sleep(0.5)
 
     def _crop(self, f: Frame, img: Image.Image, box) -> tuple[Frame, str]:
         x0, y0, x1, y1 = box
@@ -312,6 +329,7 @@ class LiveAgent:
             self.metrics.usage.add(ev.usage)
         elif ev.kind == "error":
             self.metrics.errors.append(ev.text[:200])
+            await s.emit("error", code="live", message=ev.text[:200])
 
     # ------------------------------------------------------------------- tools
     async def _tool(self, ev: LiveEvent) -> None:

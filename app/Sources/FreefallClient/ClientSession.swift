@@ -21,6 +21,8 @@ public struct SessionConfig {
     public var interruptsOnInput: Bool { interruptOnUserInput ?? (mode != .background) }
     /// Live mode: play the agent's voice (brain -> client PCM). Off for freefall-client.
     public var speakLive = false
+    /// Maximum seconds shown on the confirmation countdown pill.
+    public var confirmCountdown: Double = 10
     public init() {}
 }
 
@@ -41,6 +43,8 @@ public struct SessionEvents {
     public var liveTranscript: (LiveTranscript) -> Void = { _ in }
     public var liveActivity: (LiveActivity) -> Void = { _ in }
     public var axQuery: (AXQuery, Int, Double) -> Void = { _, _, _ in }  // (query, elements, ms)
+    public var captureError: (String) -> Void = { _ in }
+    public var userStopped: () -> Void = {}
     public init() {}
 }
 
@@ -53,6 +57,10 @@ public final class ClientSession {
     public let executor: Executor
     public let connection: BrainConnection
     public let overlay: OverlayController?
+    /// Checked before showing the "Listening" pill from brain status updates:
+    /// the brain uses "Listening" as its idle state, so only show listening
+    /// when push-to-talk or Live mode actually has the microphone open.
+    public var isMicActive: () -> Bool = { false }
     public private(set) var sessionID: String?
     public private(set) var busy = false
     public private(set) var stopped = false
@@ -175,6 +183,7 @@ public final class ClientSession {
                 await MainActor.run {
                     self.capturing = false
                     self.events.log("capture failed: \(error.localizedDescription)")
+                    self.events.captureError(error.localizedDescription)
                 }
             }
         }
@@ -323,8 +332,15 @@ public final class ClientSession {
         case EventType.labelUpdated:
             if let l = try? env.payload(LabelUpdated.self) {
                 if l.label == "Paused" || l.label == "Listening" { halt(nack: nil) }
-                overlay?.model.setLabel(l.label, detail: l.detail)
-                events.label(l)
+                if l.label == "Listening" && !isMicActive() {
+                    if let m = overlay?.model, m.state != .done && m.state != .error {
+                        m.set(state: .idle, text: "")
+                    }
+                    events.label(LabelUpdated(label: "Idle", detail: nil))
+                } else {
+                    overlay?.model.setLabel(l.label, detail: l.detail)
+                    events.label(l)
+                }
             }
         case EventType.commands:
             if let c = try? env.payload(CommandsEvent.self) {
@@ -385,7 +401,7 @@ public final class ClientSession {
 
     func confirm(_ r: ConfirmRequest) {
         if let o = overlay {
-            o.model.requestConfirm(id: r.confirm_id, summary: r.summary, countdown: min(r.countdown_s, 10))
+            o.model.requestConfirm(id: r.confirm_id, summary: r.summary, countdown: min(r.countdown_s, max(1, config.confirmCountdown)))
         } else {
             let ok = config.autoConfirm ?? false
             events.log("confirmation \(ok ? "approved" : "denied") by --confirm policy")
@@ -498,12 +514,14 @@ public final class ClientSession {
             halt(nack: .escape)
             stopped = true
             overlay?.model.set(state: .paused, text: "Stopped")
+            events.userStopped()
         }
     }
 
     public func userStop() {
         stopped = true
         halt(nack: .escape)
+        events.userStopped()
     }
 
     /// Cancel pending work, release held input, tell the brain.

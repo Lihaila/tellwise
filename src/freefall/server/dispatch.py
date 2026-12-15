@@ -56,6 +56,7 @@ class WireGate(SafetyGate):
             confirm=self.ask,
             threshold=cfg.risk_threshold,
             timeout_s=cfg.risk_timeout_s,
+            mode=cfg.risk_check,
         )
 
         self.held = session.held
@@ -177,8 +178,14 @@ class SessionBrain(Brain):
             if error == "stale_target":
                 if not await s.ring.wait_for(lambda f: f.seq > frame.seq, 5):
                     self.killswitch.trigger("no fresh frame")
-            else:
+            elif timing.extra.get("verdict") == "deny" or not self._is_recoverable(error):
                 self.killswitch.trigger("command failed or denied")
+
+    @staticmethod
+    def _is_recoverable(error: str | None) -> bool:
+        if not error:
+            return False
+        return error.startswith(("app_not_found:", "off_target_window:", "invalid_url:", "open_failed:", "quit_failed:")) or error == "no_target_app"
 
     async def report(self, timing):
         c = timing.clocks()

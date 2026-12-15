@@ -34,6 +34,22 @@ class Executor:
 
     async def execute(self, cmd: Command, frame: Frame | None) -> ExecResult:
         res = ExecResult(cmd)
+        if cmd.verb == "open":
+            if self.live:
+                target = cmd.args.get("target", "")
+                argv = ["/usr/bin/open", target] if target.lower().startswith(("http://", "https://")) else ["/usr/bin/open", "-a", target]
+                try:
+                    proc = await asyncio.create_subprocess_exec(
+                        *argv, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE
+                    )
+                    _, err = await asyncio.wait_for(proc.communicate(), timeout=5.0)
+                    if proc.returncode != 0:
+                        res.error = f"app_not_found: {target}" if err else f"open exited {proc.returncode}"
+                except Exception as exc:
+                    res.error = f"open failed: {exc}"
+                res.injected = res.error is None
+            res.posted_t = self.clock.now()
+            return res
         if cmd.verb not in INPUT_VERBS:
             res.posted_t = self.clock.now()
             return res

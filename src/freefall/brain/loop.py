@@ -13,7 +13,7 @@ import re
 import sys
 import time
 from dataclasses import dataclass, field
-from typing import Callable, TextIO, Protocol
+from typing import Awaitable, Callable, TextIO, Protocol
 
 from ..act.events import HeldState, OSEvent
 from ..act.executor import ExecResult
@@ -31,6 +31,67 @@ from ..types import Frame
 from .prompt import build_context, system_prompt
 
 DEICTIC = re.compile(r"\b(this|that|these|those|here|there|it)\b", re.I)
+
+_ACTIONABLE_ROLES = {
+    "AXButton": "button",
+    "AXTextField": "text field",
+    "AXTextArea": "text area",
+    "AXSearchField": "search field",
+    "AXComboBox": "combo box",
+    "AXLink": "link",
+    "AXTab": "tab",
+    "AXMenuItem": "menu item",
+    "AXMenuButton": "menu button",
+    "AXPopUpButton": "popup",
+    "AXCheckBox": "checkbox",
+    "AXRadioButton": "radio",
+    "AXDisclosureTriangle": "toggle",
+}
+
+
+def format_ax_elements(
+    app_name: str | None,
+    elements: list[dict],
+    frame: Frame,
+    space: str,
+    limit: int = 35,
+) -> list[str]:
+    """Compact labeled interactive UI elements with click centers in `space`."""
+    if not elements or frame.width <= 0 or frame.height <= 0:
+        return []
+    lines: list[str] = []
+    seen: set[tuple[str, str, int, int]] = set()
+    for el in elements:
+        role = _ACTIONABLE_ROLES.get(el.get("role", ""))
+        if not role:
+            continue
+        raw_text = next(
+            (str(el.get(k)).strip() for k in ("title", "label", "placeholder", "value") if el.get(k)),
+            "",
+        )
+        if not raw_text:
+            continue
+        label = " ".join(raw_text.split())[:42].replace('"', "'")
+        try:
+            x, y, w, h = int(el["x"]), int(el["y"]), int(el["w"]), int(el["h"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        cx, cy = round(x + w / 2), round(y + h / 2)
+        if not (0 <= cx < frame.width and 0 <= cy < frame.height):
+            continue
+        if space == NORM1000:
+            cx = max(0, min(999, round(cx * 1000 / frame.width)))
+            cy = max(0, min(999, round(cy * 1000 / frame.height)))
+        key = (role, label, cx // 4, cy // 4)
+        if key in seen:
+            continue
+        seen.add(key)
+        lines.append(f'- {role} "{label}" at {cx} {cy}')
+        if len(lines) >= limit:
+            break
+    if lines and app_name:
+        lines.insert(0, f"App: {app_name}")
+    return lines
 
 
 @dataclass
@@ -115,6 +176,7 @@ class Brain:
         printer: Printer | Callable[[str], None] | None = None,
         cursor: Callable[[], tuple[float, float]] | None = None,
         ax_chain: Callable[[float, float], list] | None = None,
+        ax_elements: Callable[[], Awaitable[tuple[str | None, list[dict]]]] | None = None,
         user_idle: Callable[[], float] | None = None,
         pointer=None,
     ):
@@ -134,6 +196,7 @@ class Brain:
         self.print = printer or Printer(clock)
         self.cursor = cursor
         self.ax_chain = ax_chain
+        self.ax_elements = ax_elements
         self.user_idle = user_idle
         self.confirmed: list[str] = []
         self.feedback: list[str] = []
@@ -416,6 +479,13 @@ class Brain:
             if t.app_response_t is not None and t.feedback_t is None and t.extra.get("app_frame_seq", 1 << 30) <= frame.seq:
                 t.feedback_t = request_t
         cursor_px = self._cursor_px(frame)
+        ui_elements: list[str] = []
+        if self.ax_elements is not None:
+            try:
+                app_name, els = await asyncio.wait_for(self.ax_elements(), timeout=0.6)
+                ui_elements = format_ax_elements(app_name, els, frame, self.space)
+            except Exception:
+                ui_elements = []
         a = self.tasks.active()
         context = build_context(
             task=self.task,
@@ -430,6 +500,7 @@ class Brain:
             transcript=self.transcript,
             cursor_px=cursor_px,
             hints=self.hints,
+            ui_elements=ui_elements,
             dry_run=self.cfg.dry_run,
             space=self.space,
         )

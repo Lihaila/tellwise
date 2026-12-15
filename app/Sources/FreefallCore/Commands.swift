@@ -33,6 +33,8 @@ public enum Command: Equatable, Sendable {
     case taskAdd(text: String)
     case taskActivate(id: Int)
     case taskDone(id: Int)
+    case open(target: String)
+    case quit(target: String)
 
     public var verb: String {
         switch self {
@@ -51,11 +53,13 @@ public enum Command: Equatable, Sendable {
         case .done: return "done"
         case .note: return "note"
         case .taskAdd, .taskActivate, .taskDone: return "task"
+        case .open: return "open"
+        case .quit: return "quit"
         }
     }
 
     /// Commands that change the outside world.
-    public var isMutating: Bool { ["click", "double", "drag", "type", "press", "hold", "scroll"].contains(verb) }
+    public var isMutating: Bool { ["click", "double", "drag", "type", "press", "hold", "scroll", "open", "quit"].contains(verb) }
 
     /// The screenshot point a pointer command acts on (first point for drag).
     public var point: (x: Int, y: Int)? {
@@ -85,15 +89,15 @@ public enum CommandParser {
     public static let maxTypeChars = 2_000
     static let verbs: Set<String> = [
         "move", "click", "double", "drag", "scroll", "type", "press", "hold", "release",
-        "wait", "inspect", "say", "done", "task", "note",
+        "wait", "inspect", "say", "done", "task", "note", "open", "quit",
     ]
     static let verbAliases: [String: String] = [
         "doubleclick": "double", "double_click": "double", "dblclick": "double",
         "rightclick": "click", "right_click": "click", "mouse_move": "move", "hover": "move",
         "key": "press", "hotkey": "press", "keypress": "press", "sleep": "wait",
-        "finish": "done", "write": "type",
+        "finish": "done", "write": "type", "launch": "open", "closeapp": "quit",
     ]
-    static let stringVerbs: Set<String> = ["type", "say", "done", "note"]
+    static let stringVerbs: Set<String> = ["type", "say", "done", "note", "open", "quit"]
 
     static func unquote(_ text: String) -> String {
         let s = text.trimmingCharacters(in: .whitespaces)
@@ -189,6 +193,22 @@ public enum CommandParser {
                 return ok(.type(text: text))
             case "say": return ok(.say(text: text))
             case "done": return ok(.done(text: text))
+            case "open":
+                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trimmed.isEmpty || trimmed.count > 300 { return bad("open needs an app name or https URL") }
+                if let colon = trimmed.firstIndex(of: ":"),
+                   trimmed[..<colon].allSatisfy({ $0.isLetter || $0.isNumber || $0 == "+" || $0 == "-" || $0 == "." })
+                {
+                    let scheme = trimmed[..<colon].lowercased()
+                    if scheme != "http" && scheme != "https" {
+                        return bad("open only allows app names or http/https URLs")
+                    }
+                }
+                return ok(.open(target: trimmed))
+            case "quit":
+                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trimmed.isEmpty || trimmed.count > 200 { return bad("quit needs an app name") }
+                return ok(.quit(target: trimmed))
             default: return ok(.note(text: text))
             }
         }

@@ -4,15 +4,32 @@ import Foundation
 /// which keys, which command, and what to tell the user when it fails.
 /// The process itself lives in FreefallClient/BrainProcess.swift.
 public enum BrainLaunch {
+    /// An official regional or plan endpoint preset for a provider.
+    public struct EndpointPreset: Equatable, Sendable {
+        public let label: String
+        public let url: String
+        public init(label: String, url: String) {
+            self.label = label
+            self.url = url
+        }
+    }
+
     /// A provider the app offers, with the brain's vendor prefix and key name.
     public struct Provider: Equatable, Sendable {
         public let name: String  // shown in the UI and stored in UserDefaults
         public let vendor: String  // brain spec prefix
         public let keyAccount: String?  // Keychain account = env var name
         public let defaultModel: String
+        public let defaultBaseURL: String
+        public let endpointPresets: [EndpointPreset]
+        public let suggestedModels: [String]
         public let keyHint: String  // where to get a key, plain words
         /// Replays a fixed script without looking at the screen: dry run only.
         public var scripted: Bool { vendor == "fake" }
+        /// Environment variable the Python brain reads for a custom base URL.
+        public var baseURLEnv: String {
+            "FREEFALL_\(vendor.uppercased().replacingOccurrences(of: "-", with: "_"))_BASE_URL"
+        }
     }
 
     /// The mode a session really gets. The Demo model is always a dry run (its
@@ -25,28 +42,96 @@ public enum BrainLaunch {
 
     public static let providers: [Provider] = [
         Provider(name: "OpenRouter", vendor: "openrouter", keyAccount: "OPENROUTER_API_KEY",
-                 defaultModel: "google/gemini-3.1-flash-lite", keyHint: "One key for many models: openrouter.ai/keys"),
+                 defaultModel: "google/gemini-3.1-flash-lite",
+                 defaultBaseURL: "https://openrouter.ai/api/v1",
+                 endpointPresets: [],
+                 suggestedModels: ["google/gemini-3.1-flash-lite", "anthropic/claude-sonnet-5-5", "qwen/qwen3-vl-plus", "openai/gpt-6-luna"],
+                 keyHint: "One key for many models: openrouter.ai/keys"),
         Provider(name: "OpenAI", vendor: "openai", keyAccount: "OPENAI_API_KEY",
-                 defaultModel: "gpt-6-luna", keyHint: "platform.openai.com/api-keys"),
+                 defaultModel: "gpt-6-luna",
+                 defaultBaseURL: "https://api.openai.com/v1",
+                 endpointPresets: [],
+                 suggestedModels: ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-4o"],
+                 keyHint: "platform.openai.com/api-keys"),
         Provider(name: "Anthropic", vendor: "anthropic", keyAccount: "ANTHROPIC_API_KEY",
-                 defaultModel: "claude-haiku-5-5", keyHint: "console.anthropic.com/settings/keys"),
+                 defaultModel: "claude-haiku-5-5",
+                 defaultBaseURL: "https://api.anthropic.com/v1",
+                 endpointPresets: [],
+                 suggestedModels: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"],
+                 keyHint: "console.anthropic.com/settings/keys"),
         Provider(name: "Gemini", vendor: "gemini", keyAccount: "GEMINI_API_KEY",
-                 defaultModel: "gemini-3.1-flash-lite", keyHint: "aistudio.google.com/apikey"),
-        // Chinese vision models (mainland endpoints; see config.py to use the international ones).
+                 defaultModel: "gemini-3.1-flash-lite",
+                 defaultBaseURL: "https://generativelanguage.googleapis.com/v1beta",
+                 endpointPresets: [],
+                 suggestedModels: ["gemini-3.1-flash-lite", "gemini-4-hydrogen", "gemini-2.5-flash"],
+                 keyHint: "aistudio.google.com/apikey"),
+        // Chinese vision models (with both mainland China and international endpoints).
         Provider(name: "Qwen", vendor: "qwen", keyAccount: "DASHSCOPE_API_KEY",
-                 defaultModel: "qwen-vl-max", keyHint: "Alibaba Cloud Model Studio (阿里云百炼): bailian.console.aliyun.com"),
+                 defaultModel: "qwen-vl-max",
+                 defaultBaseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+                 endpointPresets: [
+                    EndpointPreset(label: "China (Beijing)", url: "https://dashscope.aliyuncs.com/compatible-mode/v1"),
+                    EndpointPreset(label: "International (Singapore)", url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"),
+                    EndpointPreset(label: "International (US)", url: "https://dashscope-us.aliyuncs.com/compatible-mode/v1"),
+                    EndpointPreset(label: "Coding Plan (China)", url: "https://coding.dashscope.aliyuncs.com/v1"),
+                    EndpointPreset(label: "Coding Plan (Intl)", url: "https://coding-intl.dashscope.aliyuncs.com/v1"),
+                 ],
+                 suggestedModels: ["qwen-vl-max", "qwen3-vl-plus", "qwen3.5-plus", "qwen-vl-plus", "qwen2.5-vl-72b-instruct", "qwen3-vl-flash"],
+                 keyHint: "Alibaba Cloud Model Studio (阿里云百炼): bailian.console.aliyun.com"),
         Provider(name: "Kimi", vendor: "kimi", keyAccount: "MOONSHOT_API_KEY",
-                 defaultModel: "kimi-k2.6", keyHint: "Moonshot AI (月之暗面): platform.moonshot.cn"),
+                 defaultModel: "kimi-k2.6",
+                 defaultBaseURL: "https://api.moonshot.cn/v1",
+                 endpointPresets: [
+                    EndpointPreset(label: "China (moonshot.cn)", url: "https://api.moonshot.cn/v1"),
+                    EndpointPreset(label: "International (moonshot.ai)", url: "https://api.moonshot.ai/v1"),
+                 ],
+                 suggestedModels: ["kimi-k2.6", "kimi-k2.5", "moonshot-v1-8k-vision-preview"],
+                 keyHint: "Moonshot AI (月之暗面): platform.moonshot.cn"),
         Provider(name: "GLM", vendor: "glm", keyAccount: "ZHIPUAI_API_KEY",
-                 defaultModel: "glm-4.6v", keyHint: "Zhipu AI (智谱): open.bigmodel.cn"),
+                 defaultModel: "glm-4.6v",
+                 defaultBaseURL: "https://open.bigmodel.cn/api/paas/v4",
+                 endpointPresets: [
+                    EndpointPreset(label: "China (bigmodel.cn)", url: "https://open.bigmodel.cn/api/paas/v4"),
+                    EndpointPreset(label: "International (z.ai)", url: "https://api.z.ai/api/paas/v4"),
+                    EndpointPreset(label: "Coding Plan (China)", url: "https://open.bigmodel.cn/api/coding/paas/v4"),
+                    EndpointPreset(label: "Coding Plan (Intl)", url: "https://api.z.ai/api/coding/paas/v4"),
+                 ],
+                 suggestedModels: ["glm-4.6v", "glm-4.5v", "glm-4v-plus", "glm-4.6v-flash"],
+                 keyHint: "Zhipu AI (智谱): open.bigmodel.cn"),
         Provider(name: "Doubao", vendor: "doubao", keyAccount: "ARK_API_KEY",
-                 defaultModel: "doubao-seed-2-0-lite-260215", keyHint: "Volcengine Ark (火山方舟): console.volcengine.com/ark"),
+                 defaultModel: "doubao-seed-2-0-lite-260215",
+                 defaultBaseURL: "https://ark.cn-beijing.volces.com/api/v3",
+                 endpointPresets: [
+                    EndpointPreset(label: "China (Beijing)", url: "https://ark.cn-beijing.volces.com/api/v3"),
+                    EndpointPreset(label: "BytePlus (Singapore)", url: "https://ark.ap-southeast.bytepluses.com/api/v3"),
+                    EndpointPreset(label: "Coding Plan (China)", url: "https://ark.cn-beijing.volces.com/api/coding/v3"),
+                 ],
+                 suggestedModels: ["doubao-seed-2-0-lite-260215", "doubao-seed-2-0-pro-260215", "doubao-seed-1-6-vision-250815", "doubao-seed-1-6-250615", "doubao-1-5-vision-pro-32k-250115"],
+                 keyHint: "Volcengine Ark (火山方舟): console.volcengine.com/ark — activate the model or paste your Endpoint ID (ep-...)"),
         Provider(name: "DeepSeek", vendor: "deepseek", keyAccount: "DEEPSEEK_API_KEY",
-                 defaultModel: "deepseek-flash", keyHint: "DeepSeek (深度求索): platform.deepseek.com. Use a model that accepts images"),
+                 defaultModel: "deepseek-flash",
+                 defaultBaseURL: "https://api.deepseek.com/v1",
+                 endpointPresets: [],
+                 suggestedModels: ["deepseek-flash"],
+                 keyHint: "DeepSeek (深度求索): platform.deepseek.com. Use a model that accepts images"),
+        Provider(name: "Custom", vendor: "openai-compatible", keyAccount: "OPENAI_COMPATIBLE_API_KEY",
+                 defaultModel: "gpt-4o",
+                 defaultBaseURL: "http://localhost:8000/v1",
+                 endpointPresets: [],
+                 suggestedModels: [],
+                 keyHint: "Any OpenAI-compatible vision API (relay, SiliconFlow, OneAPI, LM Studio, vLLM)"),
         Provider(name: "Local", vendor: "ollama", keyAccount: nil,
-                 defaultModel: "qwen2.5vl:7b", keyHint: "Runs on this Mac with Ollama, no key needed"),
+                 defaultModel: "qwen2.5vl:7b",
+                 defaultBaseURL: "http://localhost:11434/v1",
+                 endpointPresets: [],
+                 suggestedModels: ["qwen2.5vl:7b", "qwen3-vl:8b", "llama3.2-vision"],
+                 keyHint: "Runs on this Mac with Ollama, no key needed"),
         Provider(name: "Demo", vendor: "fake", keyAccount: nil,
-                 defaultModel: "demo", keyHint: "A scripted model for a first look: no key, no network"),
+                 defaultModel: "demo",
+                 defaultBaseURL: "",
+                 endpointPresets: [],
+                 suggestedModels: ["demo"],
+                 keyHint: "A scripted model for a first look: no key, no network"),
     ]
 
     /// Every Keychain account the brain may read (passed to it as env vars).

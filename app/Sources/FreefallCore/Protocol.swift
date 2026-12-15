@@ -121,13 +121,31 @@ public struct SessionCreate: Codable, Equatable, Sendable {
 /// the offline fake stay reachable from `freefall-client` for development only.
 public enum LiveProviders {
     public static let appDefault = "gemini-live:gemini-4-live"
-    public static let appVendors: Set<String> = ["gemini-live", "gemini", "openai-realtime", "realtime", "openai"]
+    public static let openaiDefault = "openai-realtime:gpt-realtime-2.1"
+    public static let handsfree = "handsfree:auto"
+    public static let appVendors: Set<String> = ["gemini-live", "gemini", "openai-realtime", "realtime", "openai", "handsfree"]
 
     /// `spec` when the app may use it, else the default.
     public static func forApp(_ spec: String?) -> String {
         guard let s = spec, let vendor = s.split(separator: ":").first.map(String.init),
               appVendors.contains(vendor.lowercased()) else { return appDefault }
         return s
+    }
+
+    /// Pick the Live provider for `preference` ("auto" | explicit spec), matching
+    /// the user's selected planner and saved keys so Live works with any provider.
+    public static func resolve(preference: String?, plannerProvider: String, hasKey: (String) -> Bool) -> String {
+        let pref = (preference ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !pref.isEmpty && pref != "auto" {
+            return forApp(pref)
+        }
+        let p = BrainLaunch.provider(named: plannerProvider)
+        if p.vendor == "gemini" && hasKey("GEMINI_API_KEY") { return appDefault }
+        if p.vendor == "openai" && hasKey("OPENAI_API_KEY") { return openaiDefault }
+        if p.keyAccount == nil || p.keyAccount.map(hasKey) == true { return handsfree }
+        if hasKey("GEMINI_API_KEY") { return appDefault }
+        if hasKey("OPENAI_API_KEY") { return openaiDefault }
+        return handsfree
     }
 }
 

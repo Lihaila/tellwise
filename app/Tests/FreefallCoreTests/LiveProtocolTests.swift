@@ -40,6 +40,16 @@ import Testing
         #expect(LiveProviders.forApp(nil) == LiveProviders.appDefault)
         #expect(LiveProviders.forApp("openai-realtime:gpt-realtime-2.1") == "openai-realtime:gpt-realtime-2.1")
         #expect(LiveProviders.forApp("gemini-live:gemini-4-live") == "gemini-live:gemini-4-live")
+        #expect(LiveProviders.forApp("handsfree:auto") == "handsfree:auto")
+    }
+
+    @Test func liveAutoSelectionMatchesPlannerAndKeys() {
+        #expect(LiveProviders.resolve(preference: "auto", plannerProvider: "Gemini", hasKey: { $0 == "GEMINI_API_KEY" }) == LiveProviders.appDefault)
+        #expect(LiveProviders.resolve(preference: "auto", plannerProvider: "OpenAI", hasKey: { $0 == "OPENAI_API_KEY" }) == LiveProviders.openaiDefault)
+        #expect(LiveProviders.resolve(preference: "auto", plannerProvider: "Qwen", hasKey: { $0 == "DASHSCOPE_API_KEY" }) == LiveProviders.handsfree)
+        #expect(LiveProviders.resolve(preference: "auto", plannerProvider: "Local", hasKey: { _ in false }) == LiveProviders.handsfree)
+        #expect(LiveProviders.resolve(preference: "auto", plannerProvider: "OpenAI", hasKey: { $0 == "GEMINI_API_KEY" }) == LiveProviders.appDefault)
+        #expect(LiveProviders.resolve(preference: LiveProviders.openaiDefault, plannerProvider: "Qwen", hasKey: { _ in true }) == LiveProviders.openaiDefault)
     }
 
     @Test func sessionCreateAdvertisesLiveCapabilities() throws {
