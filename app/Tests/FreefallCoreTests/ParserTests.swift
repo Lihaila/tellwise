@@ -39,6 +39,9 @@ import Testing
         #expect(cmd("task activate 3") == .taskActivate(id: 3))
         #expect(cmd("task done 2") == .taskDone(id: 2))
         #expect(cmd(#"note "remember this""#) == .note(text: "remember this"))
+        #expect(cmd(#"open "Safari""#) == .open(target: "Safari"))
+        #expect(cmd(#"open "https://example.com""#) == .open(target: "https://example.com"))
+        #expect(cmd(#"launch "微信""#) == .open(target: "微信"))
     }
 
     @Test func lenientForms() {
@@ -74,6 +77,9 @@ import Testing
         #expect(rejected("inspect 1 2 0 5") == "inspect needs positive W H")
         #expect(rejected("task activate x") == "task activate needs a numeric ID")
         #expect(rejected(#"type """#) == "type needs text")
+        #expect(rejected(#"open """#) != nil)
+        #expect(rejected(#"open "file:///etc/passwd""#) != nil)
+        #expect(rejected(#"open "javascript:alert(1)""#) != nil)
     }
 
     @Test func streamingLineParser() {

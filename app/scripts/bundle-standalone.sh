@@ -60,7 +60,11 @@ cat > "$BRAIN_ENTS" <<'EOF'
 </dict></plist>
 EOF
 ID="${SIGN_ID:--}"
-TS=""; [ -n "$SIGN_ID" ] && TS="--timestamp"
+TS=""
+if [ -n "$SIGN_ID" ]; then
+  TS="--timestamp"
+  [ "${FREEFALL_SIGN_TIMESTAMP:-1}" = "0" ] && TS="--timestamp=none"
+fi
 # Every Mach-O inside the brain, innermost first.
 find "$BRAIN" -type f \( -name '*.so' -o -name '*.dylib' \) -print0 |
   xargs -0 codesign --force $TS --options runtime --sign "$ID"

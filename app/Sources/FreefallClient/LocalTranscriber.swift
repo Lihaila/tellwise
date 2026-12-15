@@ -22,6 +22,8 @@ public final class LocalTranscriber {
     let offlineOnly: Bool
     /// True when this session runs on the Mac (false: Apple's speech service).
     public private(set) var onDevice = true
+    /// Called on the main queue with interim transcription text as the user speaks.
+    public var onPartial: ((String) -> Void)?
 
     public init(localeID: String?, offlineOnly: Bool = false) {
         self.offlineOnly = offlineOnly
@@ -66,8 +68,13 @@ public final class LocalTranscriber {
         task = recognizer.recognitionTask(with: r) { [weak self] result, error in
             guard let self else { return }
             if let result {
-                self.latest = result.bestTranscription.formattedString
-                if result.isFinal { self.finish(.success(self.latest)) }
+                let text = result.bestTranscription.formattedString
+                self.latest = text
+                if !text.isEmpty {
+                    let cb = self.onPartial
+                    DispatchQueue.main.async { cb?(text) }
+                }
+                if result.isFinal { self.finish(.success(text)) }
             } else if error != nil {
                 self.finish(self.latest.isEmpty ? .failure(.nothingHeard) : .success(self.latest))
             }

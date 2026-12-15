@@ -126,7 +126,7 @@ public final class BuddyModel: ObservableObject {
         }
         errorStart = s == .error ? Self.now : nil
         if s == .done { burstStart = Self.now }
-        stateReset = (s == .error || s == .done) ? Self.now + 4 : nil
+        stateReset = (s == .error || s == .done) ? Self.now + 4 : (s == .paused ? Self.now + 2 : nil)
         if s != .waiting { confirm = nil }
     }
 
@@ -207,7 +207,7 @@ public final class BuddyModel: ObservableObject {
                 p.scale = 1
                 clickRipple(at: f.end)
             }
-        } else if followPointer && state != .working && state != .waiting {
+        } else if followPointer && state != .working && state != .waiting && state != .paused && !(pillRect?.insetBy(dx: -48, dy: -48).contains(pointer) ?? false) {
             // Critically-damped-ish spring toward pointer + rest offset.
             let target = CGPoint(x: pointer.x + Theme.Buddy.restOffset.width, y: pointer.y + Theme.Buddy.restOffset.height)
             let k = 120.0, damp = 2 * sqrt(k) * 0.72

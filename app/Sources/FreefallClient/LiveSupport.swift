@@ -24,9 +24,7 @@ public enum AXSearch {
             }
             return ScreenCapturer.targetProcess(t)
         }
-        let own = ProcessInfo.processInfo.processIdentifier
-        if let f = Apps.frontmost, f.processIdentifier != own { return f }
-        return nil
+        return Apps.bestExternalApp
     }
 
     /// Password fields (NSSecureTextField reports role AXTextField with

@@ -6,10 +6,13 @@ import PackageDescription
 
 let v5: [SwiftSetting] = [.swiftLanguageMode(.v5)]
 
-// With Command Line Tools only, swift-testing's Testing.framework lives outside
-// the default search path. Add it when present (no-op under full Xcode).
+// With Command Line Tools only (no Xcode), swift-testing's Testing.framework
+// lives outside the default search path. Skip it when full Xcode is installed
+// so its older Testing.framework never shadows Xcode's matching version.
+let xcodeTesting = "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/Testing.framework"
 let cltFrameworks = "/Library/Developer/CommandLineTools/Library/Developer/Frameworks"
-let hasCLTTesting = FileManager.default.fileExists(atPath: cltFrameworks + "/Testing.framework")
+let hasCLTTesting = !FileManager.default.fileExists(atPath: xcodeTesting)
+    && FileManager.default.fileExists(atPath: cltFrameworks + "/Testing.framework")
 // The CLT copy of _Testing_Foundation ships without a module, so the
 // Testing+Foundation cross-import overlay is turned off.
 let testSwift: [SwiftSetting] = v5 + (hasCLTTesting

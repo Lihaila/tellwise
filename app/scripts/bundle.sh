@@ -37,7 +37,8 @@ make_app() {
   fi
   [ "$name" = Tellwise ] && cp -R Resources/Localizations/*.lproj "$app/Contents/Resources/"
   if [ -n "$SIGN_ID" ]; then
-    codesign --force --options runtime --timestamp --entitlements "$ents" --sign "$SIGN_ID" "$app"
+    TS="--timestamp"; [ "${FREEFALL_SIGN_TIMESTAMP:-1}" = "0" ] && TS="--timestamp=none"
+    codesign --force --options runtime $TS --entitlements "$ents" --sign "$SIGN_ID" "$app"
   else
     codesign --force --options runtime --entitlements "$ents" --sign - "$app"
   fi
@@ -51,7 +52,8 @@ make_app "FixtureApp" FixtureApp Resources/FixtureApp-Info.plist Resources/Fixtu
 # Headless client next to the apps, same signature.
 cp "$BIN/freefall-client" "$OUT/freefall-client"
 if [ -n "$SIGN_ID" ]; then
-  codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$OUT/freefall-client"
+  TS="--timestamp"; [ "${FREEFALL_SIGN_TIMESTAMP:-1}" = "0" ] && TS="--timestamp=none"
+  codesign --force --options runtime $TS --sign "$SIGN_ID" "$OUT/freefall-client"
 else
   codesign --force --options runtime --sign - "$OUT/freefall-client"
 fi

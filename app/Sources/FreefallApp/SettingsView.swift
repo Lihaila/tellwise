@@ -1,31 +1,33 @@
+import AppKit
+import Carbon
+import CoreGraphics
 import FreefallClient
 import FreefallCore
 import SwiftUI
 
-/// Settings: 700 x 520, sidebar + grouped forms.
+/// Settings: 700 x 540, sidebar + grouped forms.
 struct SettingsView: View {
-    enum Pane: String, CaseIterable, Identifiable {
-        case general = "General", voice = "Voice", models = "Models", safety = "Safety", shortcuts = "Shortcuts", privacy = "Privacy", about = "About"
-        var id: String { rawValue }
-        var icon: (String, Color) {
-            switch self {
-            case .general: return ("gearshape.fill", .gray)
-            case .voice: return ("mic.fill", P.canopy)
-            case .models: return ("cpu", P.sky)
-            case .safety: return ("shield.fill", P.hold)
-            case .shortcuts: return ("command", .gray)
-            case .privacy: return ("lock.fill", P.landed)
-            case .about: return ("info", .gray)
-            }
-        }
-    }
-
     @ObservedObject var state: AppState
-    @State var pane: Pane? = .general
+    @StateObject var perms = PermissionsModel()
+    @State var keyDraft = ""
+    @State var keyAccount = "OPENAI_API_KEY"
+    @State var keySaved = false
+    @State var replacing = false
+    @State var showKey = false
+    @State var saveFailed = false
+    @State var testingConnection = false
+    @State var testResult: ProviderDiagnostics.TestResult?
+    @State var fetchingModels = false
+    @State var fetchedModels: [String] = []
+    @State var fetchModelsError: String?
+
+    private var paneSelection: Binding<SettingsPane?> {
+        Binding(get: { state.settingsPane }, set: { if let p = $0 { state.settingsPane = p } })
+    }
 
     var body: some View {
         NavigationSplitView {
-            List(Pane.allCases, selection: $pane) { p in
+            List(SettingsPane.allCases, selection: paneSelection) { p in
                 Label {
                     Text(L(dynamic: p.rawValue)).font(T.body)
                 } icon: {
@@ -38,7 +40,7 @@ struct SettingsView: View {
             .navigationSplitViewColumnWidth(170)
         } detail: {
             Group {
-                switch pane ?? .general {
+                switch state.settingsPane {
                 case .general: general
                 case .models: models
                 case .safety: safety
@@ -51,20 +53,59 @@ struct SettingsView: View {
             .formStyle(.grouped)
             .toggleStyle(CanopySwitch())
             .safeAreaInset(edge: .top, spacing: 0) {
-                Text(L(dynamic: (pane ?? .general).rawValue)).font(T.title).foregroundStyle(P.ink)
+                Text(L(dynamic: state.settingsPane.rawValue)).font(T.title).foregroundStyle(P.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20).padding(.top, 14)
             }
         }
         .tint(P.canopy)
-        .frame(width: 700, height: 520)
+        .frame(width: 700, height: 540)
+        .onAppear { syncKeyAccountToProvider() }
+        .onChange(of: state.provider) { _, _ in syncKeyAccountToProvider() }
+        .onDisappear {
+            if state.settingsPane == .models { state.brainSettingsChanged() }
+        }
+    }
+
+    private func syncKeyAccountToProvider() {
+        testResult = nil
+        fetchedModels = []
+        fetchModelsError = nil
+        if let acc = BrainLaunch.provider(named: state.provider).keyAccount {
+            keyAccount = acc
+            replacing = false
+            saveFailed = false
+            keyDraft = ""
+            showKey = false
+        }
     }
 
     var general: some View {
         Form {
+            Section(header: FormHeader("Language")) {
+                Picker("UI language", selection: Binding(
+                    get: { state.uiLanguage },
+                    set: { next in
+                        guard next != state.uiLanguage else { return }
+                        state.uiLanguage = next
+                        state.reopenApp(openSettings: true)
+                    }
+                )) {
+                    ForEach(AppLanguage.all) { lang in
+                        if lang.code.isEmpty {
+                            Text("Same as the Mac").tag(lang.code)
+                        } else {
+                            Text(lang.nativeName).tag(lang.code)
+                        }
+                    }
+                }
+            }
             Section(header: FormHeader("Behaviour")) {
                 LabeledContent("Input mode") {
-                    ModeSegments(mode: $state.mode, driveAllowed: state.driveConsent).frame(width: 250)
+                    ModeSegments(mode: $state.mode, driveAllowed: state.driveConsent) {
+                        state.driveConsent = true
+                        state.mode = .drive
+                    }.frame(width: 250)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
@@ -80,7 +121,27 @@ struct SettingsView: View {
                 Toggle("Follow my cursor when idle", isOn: $state.followCursor)
             }
             safetySection
-            brainSection
+            generalBrainSection
+        }
+    }
+
+    var generalBrainSection: some View {
+        Section(header: FormHeader("Brain")) {
+            LabeledContent("Status") {
+                HStack(spacing: 8) {
+                    statusDot
+                    if case .unreachable = state.status { Button("Retry") { state.connect() } }
+                }
+            }
+            LabeledContent("Model") {
+                HStack(spacing: 8) {
+                    Text("\(L(dynamic: state.provider)) · \(state.model.isEmpty ? BrainLaunch.provider(named: state.provider).defaultModel : state.model)")
+                        .font(T.mono)
+                        .foregroundStyle(P.ink2)
+                        .lineLimit(1)
+                    Button("Configure…") { state.settingsPane = .models }
+                }
+            }
         }
     }
 
@@ -100,12 +161,180 @@ struct SettingsView: View {
         }
     }
 
+    var modelConfigSection: some View {
+        let currentProvider = BrainLaunch.provider(named: state.provider)
+        return Section(header: FormHeader("Model")) {
+            Picker("Provider", selection: Binding(get: { state.provider }, set: { name in
+                state.provider = name
+                state.model = BrainLaunch.provider(named: name).defaultModel
+                state.brainSettingsChanged()
+            })) {
+                ForEach(BrainLaunch.providers, id: \.name) { Text(L(dynamic: $0.name)).tag($0.name) }
+            }
+
+            LabeledContent("Model") {
+                HStack(spacing: 8) {
+                    TextField("", text: $state.model, prompt: Text(currentProvider.defaultModel))
+                        .labelsHidden()
+                        .multilineTextAlignment(.leading)
+                        .font(T.mono)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 230)
+                        .onChange(of: state.model) { _, _ in
+                            testResult = nil
+                            state.scheduleBrainRestart()
+                        }
+                        .onSubmit { state.brainSettingsChanged() }
+                    if !availableModelChoices.isEmpty {
+                        Menu("Presets") {
+                            if !fetchedModels.isEmpty {
+                                Section(L("Available on your account")) {
+                                    ForEach(fetchedModels.prefix(40), id: \.self) { m in
+                                        Button(m) {
+                                            state.model = m
+                                            state.brainSettingsChanged()
+                                        }
+                                    }
+                                }
+                            }
+                            if !currentProvider.suggestedModels.isEmpty {
+                                Section(L("Recommended vision models")) {
+                                    ForEach(currentProvider.suggestedModels, id: \.self) { m in
+                                        Button(m) {
+                                            state.model = m
+                                            state.brainSettingsChanged()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        .fixedSize()
+                        .help(L("Pick a model"))
+                    }
+                }
+            }
+
+            if !currentProvider.scripted {
+                if !currentProvider.endpointPresets.isEmpty {
+                    Picker("Region", selection: Binding(
+                        get: {
+                            let cur = state.effectiveBaseURL(for: state.provider)
+                            return currentProvider.endpointPresets.first(where: { $0.url == cur })?.url ?? "__custom__"
+                        },
+                        set: { chosen in
+                            guard chosen != "__custom__" else { return }
+                            testResult = nil
+                            state.setCustomBaseURL(chosen, for: state.provider)
+                            state.brainSettingsChanged()
+                        }
+                    )) {
+                        ForEach(currentProvider.endpointPresets, id: \.url) { preset in
+                            Text(L(dynamic: preset.label)).tag(preset.url)
+                        }
+                        if !currentProvider.endpointPresets.contains(where: { $0.url == state.effectiveBaseURL(for: state.provider) }) {
+                            Text(L("Custom")).tag("__custom__")
+                        }
+                    }
+                }
+
+                LabeledContent("API base URL") {
+                    HStack(spacing: 6) {
+                        TextField(
+                            "",
+                            text: Binding(
+                                get: { state.customBaseURL(for: state.provider) },
+                                set: {
+                                    testResult = nil
+                                    state.setCustomBaseURL($0, for: state.provider)
+                                }
+                            ),
+                            prompt: Text(currentProvider.defaultBaseURL)
+                        )
+                        .labelsHidden()
+                        .multilineTextAlignment(.leading)
+                        .font(T.mono)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 280)
+                        .onSubmit { state.brainSettingsChanged() }
+                        if !state.customBaseURL(for: state.provider).isEmpty {
+                            Button("Reset") {
+                                state.setCustomBaseURL("", for: state.provider)
+                                state.brainSettingsChanged()
+                            }
+                            .controlSize(.small)
+                        }
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    Button {
+                        runConnectionTest()
+                    } label: {
+                        HStack(spacing: 5) {
+                            if testingConnection { ProgressView().controlSize(.mini) }
+                            Text("Test connection")
+                        }
+                    }
+                    .disabled(testingConnection)
+                    Button {
+                        runFetchModels()
+                    } label: {
+                        HStack(spacing: 5) {
+                            if fetchingModels { ProgressView().controlSize(.mini) }
+                            Text("Fetch models")
+                        }
+                    }
+                    .disabled(fetchingModels)
+                    Spacer()
+                    statusDot
+                }
+
+                if let res = testResult {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: res.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                                .foregroundStyle(res.ok ? P.landed : P.cutaway)
+                                .padding(.top, 1)
+                            Text(res.message)
+                                .font(T.callout)
+                                .foregroundStyle(res.ok ? P.ink : P.cutaway)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .textSelection(.enabled)
+                        }
+                        if let detail = res.detail, !detail.isEmpty {
+                            Text(detail)
+                                .font(T.mono)
+                                .foregroundStyle(P.ink3)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .textSelection(.enabled)
+                                .padding(.leading, 20)
+                        }
+                    }
+                }
+                if let err = fetchModelsError {
+                    Text(err)
+                        .font(T.caption)
+                        .foregroundStyle(P.cutaway)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if !fetchedModels.isEmpty {
+                    Text(L("Loaded \(fetchedModels.count) models. Click Presets next to the model field to pick one."))
+                        .font(T.caption)
+                        .foregroundStyle(P.landed)
+                }
+            }
+        }
+    }
+
     var brainSection: some View {
         Section(header: FormHeader("Brain")) {
-            LabeledContent("Brain") {
+            LabeledContent("Brain URL") {
                 HStack(spacing: 8) {
-                    statusDot
-                    TextField("", text: $state.brainURL).font(T.mono).textFieldStyle(.roundedBorder).frame(width: 230)
+                    TextField("", text: $state.brainURL, prompt: Text(Freefall.defaultBrainURL))
+                        .labelsHidden()
+                        .multilineTextAlignment(.leading)
+                        .font(T.mono)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 240)
                     if case .unreachable = state.status { Button("Retry") { state.connect() } }
                 }
             }
@@ -119,17 +348,71 @@ struct SettingsView: View {
                         .font(T.callout).foregroundStyle(P.ink2)
                 }
             }
-            LabeledContent("Provider and model") {
-                HStack {
-                    Picker("", selection: Binding(get: { state.provider }, set: { name in
-                        state.provider = name
-                        state.model = BrainLaunch.provider(named: name).defaultModel
+        }
+    }
+
+    private var availableModelChoices: [String] {
+        fetchedModels + BrainLaunch.provider(named: state.provider).suggestedModels
+    }
+
+    private func runConnectionTest() {
+        let providerName = state.provider
+        let model = state.model
+        let baseURL = state.effectiveBaseURL(for: providerName)
+        let key = BrainLaunch.provider(named: providerName).keyAccount.flatMap(KeychainStore.read(account:))
+        testingConnection = true
+        testResult = nil
+        Task {
+            let result = await ProviderDiagnostics.testConnection(
+                providerName: providerName,
+                model: model,
+                baseURL: baseURL,
+                apiKey: key
+            )
+            await MainActor.run {
+                testingConnection = false
+                if !result.fetchedModels.isEmpty {
+                    fetchedModels = result.fetchedModels
+                }
+                if let fixedURL = result.fixedBaseURL {
+                    state.setCustomBaseURL(fixedURL, for: providerName)
+                }
+                if let fixedModel = result.fixedModel {
+                    state.model = fixedModel
+                }
+                // Set testResult AFTER model/baseURL mutations (whose onChange clears testResult).
+                DispatchQueue.main.async {
+                    testResult = result
+                }
+                if result.ok { state.brainSettingsChanged() }
+            }
+        }
+    }
+
+    private func runFetchModels() {
+        let providerName = state.provider
+        let baseURL = state.effectiveBaseURL(for: providerName)
+        let key = BrainLaunch.provider(named: providerName).keyAccount.flatMap(KeychainStore.read(account:))
+        fetchingModels = true
+        fetchModelsError = nil
+        Task {
+            let result = await ProviderDiagnostics.fetchModels(
+                providerName: providerName,
+                baseURL: baseURL,
+                apiKey: key
+            )
+            await MainActor.run {
+                fetchingModels = false
+                switch result {
+                case .success(let fetched):
+                    fetchedModels = fetched.models
+                    fetchModelsError = nil
+                    if let workingURL = fetched.workingBaseURL {
+                        state.setCustomBaseURL(workingURL, for: providerName)
                         state.brainSettingsChanged()
-                    })) {
-                        ForEach(BrainLaunch.providers, id: \.name) { Text($0.name).tag($0.name) }
-                    }.labelsHidden().frame(width: 110)
-                    TextField("", text: $state.model).font(T.mono).textFieldStyle(.roundedBorder).frame(width: 130)
-                        .onSubmit { state.brainSettingsChanged() }
+                    }
+                case .failure(let err):
+                    fetchModelsError = err.localizedDescription
                 }
             }
         }
@@ -150,46 +433,94 @@ struct SettingsView: View {
         }
     }
 
-    @State var keyDraft = ""
-    @State var keyAccount = "OPENAI_API_KEY"
-    @State var keySaved = false
-    @State var replacing = false
-    @State var saveFailed = false
+    private func labelForKeyAccount(_ account: String) -> String {
+        let badge = KeychainStore.has(account: account) ? " · \(L("Saved"))" : ""
+        if let p = BrainLaunch.providers.first(where: { $0.keyAccount == account }) {
+            return "\(p.name) (\(account))\(badge)"
+        }
+        return "\(account)\(badge)"
+    }
 
     var models: some View {
         Form {
-            brainSection
+            modelConfigSection
             Section(header: FormHeader("API keys")) {
                 Picker("Key", selection: $keyAccount) {
-                    ForEach(BrainLaunch.keyAccounts, id: \.self) { Text($0).font(T.mono) }
+                    ForEach(BrainLaunch.keyAccounts, id: \.self) { acc in
+                        Text(labelForKeyAccount(acc)).font(T.mono).tag(acc)
+                    }
                 }
                 .onChange(of: keyAccount) { _, _ in
                     replacing = false
                     saveFailed = false
                     keyDraft = ""
+                    showKey = false
                 }
                 if KeychainStore.has(account: keyAccount) && !replacing {
                     LabeledContent("Saved in Keychain") {
-                        Button("Replace") { replacing = true }
+                        HStack(spacing: 8) {
+                            Button("Replace") { replacing = true }
+                            Button("Remove") {
+                                KeychainStore.delete(account: keyAccount)
+                                keySaved.toggle()
+                                state.brainSettingsChanged()
+                            }
+                        }
                     }
                 } else {
-                    HStack {
-                        SecureField("Paste the key", text: $keyDraft)
-                        Button("Save") {
-                            saveFailed = !KeychainStore.save(keyDraft.trimmingCharacters(in: .whitespacesAndNewlines), account: keyAccount)
-                            guard !saveFailed else { return }
-                            replacing = false
-                            keyDraft = ""
-                            keySaved.toggle()
-                            state.brainSettingsChanged()
-                        }.disabled(keyDraft.isEmpty)
+                    HStack(spacing: 6) {
+                        Group {
+                            if showKey {
+                                TextField("", text: $keyDraft, prompt: Text(L("Paste the key")))
+                            } else {
+                                SecureField("", text: $keyDraft, prompt: Text(L("Paste the key")))
+                            }
+                        }
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit(saveCurrentKey)
+                        Button { showKey.toggle() } label: {
+                            Image(systemName: showKey ? "eye.slash" : "eye")
+                                .font(.system(size: 12)).foregroundStyle(P.ink2)
+                        }
+                        .buttonStyle(.plain)
+                        .help(showKey ? L("Hide key") : L("Show key"))
+                        Button("Paste") {
+                            if let s = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                               !s.isEmpty
+                            {
+                                keyDraft = s
+                                saveFailed = false
+                            }
+                        }
+                        Button("Save", action: saveCurrentKey)
+                            .disabled(keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
                 if saveFailed { Text("Could not save to Keychain. Try again.").foregroundStyle(.red) }
+                if let hint = BrainLaunch.providers.first(where: { $0.keyAccount == keyAccount })?.keyHint {
+                    Text(L(dynamic: hint)).font(T.caption).foregroundStyle(P.ink3)
+                }
                 Text("Keys stay in your login Keychain. Tellwise hands them to the brain it starts on this Mac; they are never written to files. A brain you start yourself reads environment variables.")
                     .font(T.callout).foregroundStyle(P.ink2)
             }
             .id(keySaved)
+            brainSection
+        }
+    }
+
+    private func saveCurrentKey() {
+        let trimmed = keyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        saveFailed = !KeychainStore.saveReplacing(trimmed, account: keyAccount)
+        guard !saveFailed else { return }
+        replacing = false
+        keyDraft = ""
+        showKey = false
+        keySaved.toggle()
+        state.brainSettingsChanged()
+        if BrainLaunch.provider(named: state.provider).keyAccount == keyAccount {
+            runConnectionTest()
         }
     }
 
@@ -202,10 +533,27 @@ struct SettingsView: View {
                 Text("Off: the buddy, pills and popover are hidden from screen capture.").font(T.callout).foregroundStyle(P.ink2)
             }
             Section(header: FormHeader("Permissions")) {
-                permissionRow("Screen Recording", CGPreflightScreenCaptureAccess(), "Privacy_ScreenCapture")
-                permissionRow("Accessibility", AXIsProcessTrusted(), "Privacy_Accessibility")
-                permissionRow("Microphone", MicStreamer.permission == .authorized, "Privacy_Microphone")
+                permissionRow("Screen Recording", perms.screen, "Privacy_ScreenCapture")
+                permissionRow("Accessibility", perms.accessibility, "Privacy_Accessibility")
+                permissionRow("Microphone", perms.microphone, "Privacy_Microphone")
+                permissionRow("Input Monitoring", perms.inputMonitoring, "Privacy_ListenEvent")
+                if !perms.screen || !perms.inputMonitoring || !perms.accessibility {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Screen Recording and Input Monitoring take effect after reopening Tellwise. If a toggle is already on from an older build, remove Tellwise (−) in System Settings and add it again.")
+                            .font(T.callout).foregroundStyle(P.ink2)
+                        HStack(spacing: 8) {
+                            Button("Reopen Tellwise") { state.reopenApp(openSettings: true) }
+                            Button("Refresh") { perms.refresh() }
+                        }
+                    }
+                    .padding(.top, 2)
+                }
             }
+        }
+        .onAppear { perms.poll() }
+        .onDisappear { perms.stop() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            perms.refresh()
         }
     }
 
@@ -213,7 +561,13 @@ struct SettingsView: View {
         LabeledContent(name) {
             HStack {
                 Image(systemName: ok ? "checkmark.circle.fill" : "circle").foregroundStyle(ok ? P.landed : P.ink3)
-                Button(ok ? "Open" : "Allow") { ok ? PermissionsModel.open(pane) : PermissionsModel.request(pane) {} }
+                Button(ok ? "Open" : "Allow") {
+                    if ok {
+                        PermissionsModel.open(pane)
+                    } else {
+                        PermissionsModel.request(pane) { perms.refresh() }
+                    }
+                }
             }
         }
     }
@@ -223,9 +577,42 @@ struct SettingsView: View {
             Section(header: FormHeader("Keys")) {
                 Picker("Push to talk", selection: $state.talkKey) {
                     ForEach(TalkKey.allCases) { k in
-                        Text(k.takenBySystem ? "\(k.label) " + L("(used by macOS)") : k.label).tag(k)
+                        if k == .custom {
+                            let lbl = state.customTalkKeyCode == 0 ? L("Custom…") : "\(L("Custom")) (\(k.label(customCode: state.customTalkKeyCode, customMods: state.customTalkModifiers)))"
+                            Text(lbl).tag(k)
+                        } else if k == .rightOption {
+                            Text("\(k.label) " + L("(no conflict)")).tag(k)
+                        } else if k == .none {
+                            Text(L("Off")).tag(k)
+                        } else {
+                            Text(k.takenBySystem ? "\(k.label) " + L("(used by macOS)") : k.label).tag(k)
+                        }
                     }
                 }
+                Picker("Talk key mode", selection: $state.talkMode) {
+                    Text("Hold to talk").tag("hold")
+                    Text("Tap to toggle continuous voice").tag("toggle")
+                }
+                LabeledContent("Custom shortcut") {
+                    ShortcutRecorderButton(
+                        currentLabel: state.talkKey == .custom && state.customTalkKeyCode != 0
+                            ? state.talkKeyLabel : nil
+                    ) { code, mods in
+                        state.customTalkKeyCode = code
+                        state.customTalkModifiers = mods
+                        state.talkKey = .custom
+                    }
+                }
+                if let conflict = state.hotkeyConflict {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(P.hold)
+                        Text(conflict).font(T.callout).foregroundStyle(P.ink)
+                        Spacer()
+                        Button("Use Right ⌥") { state.talkKey = .rightOption }
+                    }
+                }
+                Text("Hold Right ⌥, Fn or Right ⌘ to talk without colliding with any app shortcut. You can also record any custom shortcut or turn it off.")
+                    .font(T.callout).foregroundStyle(P.ink2)
                 LabeledContent("Stop everything") { Keycap(text: "Esc Esc") }
                 LabeledContent("Confirm / cancel") { HStack { Keycap(text: "Return"); Keycap(text: "Esc") } }
             }
@@ -234,10 +621,20 @@ struct SettingsView: View {
 
     var voice: some View {
         Form {
+            Section(header: FormHeader("Live mode")) {
+                Picker("Live engine", selection: $state.liveProvider) {
+                    Text("Automatic").tag("auto")
+                    Text("Hands-free (any model)").tag(LiveProviders.handsfree)
+                    Text("Gemini Live (gemini-4-live)").tag(LiveProviders.appDefault)
+                    Text("OpenAI Realtime (gpt-realtime-2.1)").tag(LiveProviders.openaiDefault)
+                }
+                Text(state.liveEngineDescription)
+                    .font(T.callout).foregroundStyle(P.ink2)
+            }
             Section(header: FormHeader("Voice")) {
                 LabeledContent("Microphone") { Text("System default").foregroundStyle(P.ink2) }
                 LabeledContent("Format") { Text("24 kHz mono, 40 ms chunks").font(T.mono).foregroundStyle(P.ink2) }
-                Text("The microphone opens only while you hold the talk keys.").font(T.callout).foregroundStyle(P.ink2)
+                Text("The microphone opens only while you hold the talk keys or when Live mode is on.").font(T.callout).foregroundStyle(P.ink2)
             }
             Section(header: FormHeader("Speech to text")) {
                 Picker("Transcribe with", selection: $state.voiceEngine) {
@@ -275,6 +672,50 @@ struct SettingsView: View {
                     }
                 }
             }
+        }
+    }
+}
+
+/// Interactive button that records the next user-pressed key combination.
+struct ShortcutRecorderButton: View {
+    var currentLabel: String?
+    var onRecord: (UInt32, UInt32) -> Void
+    @State private var recording = false
+    @State private var monitor: Any?
+
+    var body: some View {
+        Button(recording ? L("Press shortcut… (Esc to cancel)") : (currentLabel ?? L("Record shortcut…"))) {
+            if recording { stopRecording() } else { startRecording() }
+        }
+        .onDisappear { stopRecording() }
+    }
+
+    private func startRecording() {
+        recording = true
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { ev in
+            let code = UInt32(ev.keyCode)
+            if code == UInt32(kVK_Escape) {
+                stopRecording()
+                return nil
+            }
+            let flags = ev.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            let mods = TalkKey.carbonModifiers(from: flags)
+            // Require at least one modifier unless it's a Function key (F1-F19).
+            guard mods != 0 || TalkKey.isFunctionKey(code) else {
+                NSSound.beep()
+                return nil
+            }
+            stopRecording()
+            onRecord(code, mods)
+            return nil
+        }
+    }
+
+    private func stopRecording() {
+        recording = false
+        if let m = monitor {
+            NSEvent.removeMonitor(m)
+            monitor = nil
         }
     }
 }

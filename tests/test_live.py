@@ -296,3 +296,49 @@ def test_live_without_a_key_reports_and_keeps_the_session(monkeypatch):
     assert s.live is None
     state = [e["data"] for e in events if e["type"] == "live.state"]
     assert state and state[-1]["on"] is False and state[-1]["error"] == "no_key"
+
+
+def test_match_ax_chinese_targets_and_ordinals():
+    zh_fixture = [
+        dict(role="AXTextField", placeholder="搜索", id="zh-search-field", x=100, y=50, w=200, h=24),
+        dict(role="AXButton", title="搜索", id="zh-search-btn", x=310, y=50, w=60, h=24),
+        dict(role="AXButton", title="结果 1", id="zh-res-1", x=100, y=100, w=120, h=20),
+        dict(role="AXButton", title="结果 2", id="zh-res-2", x=100, y=130, w=120, h=20),
+        dict(role="AXButton", title="结果 3", id="zh-res-3", x=100, y=160, w=120, h=20),
+    ]
+    get = lambda t: (match_ax(t, zh_fixture) or ({},))[0].get("id")  # noqa: E731
+    assert get("搜索框") == "zh-search-field"
+    assert get("搜索按钮") == "zh-search-btn"
+    assert get("第二个结果") == "zh-res-2"
+    assert get("最后一个结果") == "zh-res-3"
+
+
+def test_handsfree_live_works_with_any_provider():
+    async def run():
+        cfg = Config(provider="fake:scripted", decider="local", stt="fake:open Safari", live_provider="handsfree:auto")
+        s = Session(cfg)
+        s.ring.push(Frame(jpeg(), 1280, 831, s.clock.now()))
+        events = []
+
+        async def record(kind, **data):
+            events.append((kind, data))
+
+        s.emit = record
+        await s.live_start("handsfree:auto")
+        assert s.live is not None
+        assert any(k == "live.state" and d.get("on") is True for k, d in events)
+        # Feed speech followed by >= 0.9s silence to trigger VAD + STT + planner.
+        for chunk in (tone(0.5), silence(1.0)):
+            for i in range(0, len(chunk), 1920):
+                s.media(bytes([2]) + b"\0" * 12 + chunk[i : i + 1920])
+            await asyncio.sleep(0.05)
+        for _ in range(80):
+            if any(k == "live.transcript" and d.get("role") == "user" for k, d in events):
+                break
+            await asyncio.sleep(0.05)
+        await s.live_stop()
+        return events
+
+    events = asyncio.run(run())
+    transcripts = [d["text"] for k, d in events if k == "live.transcript" and d.get("role") == "user"]
+    assert transcripts and "open" in transcripts[0]

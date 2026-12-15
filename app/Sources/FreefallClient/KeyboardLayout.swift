@@ -23,13 +23,16 @@ public final class KeyboardLayout {
 
     /// Resolve a grammar key name: character keys go through the layout,
     /// named keys (return, tab, arrows, F-keys, modifiers) keep their fixed codes.
+    /// Falls back to ANSI codes if an IME / non-Latin layout has no ASCII map.
     public func resolve(_ key: String) -> UInt16? {
-        if key.count == 1 { return keyCode(for: key) }
+        if key.count == 1 { return keyCode(for: key) ?? Keys.codes[key.lowercased()] }
         return Keys.codes[key]
     }
 
     private func refreshIfNeeded() {
-        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() else {
+        let current = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue()
+        let ascii = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue()
+        guard let source = current ?? ascii else {
             cache.removeAll()
             return
         }
@@ -38,7 +41,11 @@ public final class KeyboardLayout {
         } ?? ""
         if id == layoutID, !cache.isEmpty { return }
         layoutID = id
-        cache = Self.table(for: source)
+        var tbl = Self.table(for: source)
+        if tbl.isEmpty, let ascii {
+            tbl = Self.table(for: ascii)
+        }
+        cache = tbl
     }
 
     static func table(for source: TISInputSource) -> [String: UInt16] {

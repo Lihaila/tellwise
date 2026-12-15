@@ -8,12 +8,16 @@ struct PopoverView: View {
     var openSettings: () -> Void = {}
     var openHistory: () -> Void = {}
     @FocusState var askFocused: Bool
+    @State var confirmingDrive = false
 
     var body: some View {
         VStack(spacing: 0) {
             header.padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 10)
             if let note = state.brainNote, state.status != .connected {
                 brainProblem(note).padding(.horizontal, 14).padding(.bottom, 10)
+            }
+            if let err = state.lastError {
+                errorBanner(err).padding(.horizontal, 14).padding(.bottom, 10)
             }
             askField.padding(.horizontal, 14)
             mode.padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 12)
@@ -58,10 +62,56 @@ struct PopoverView: View {
         .accessibilityElement(children: .combine)
     }
 
+    func errorBanner(_ message: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 7) {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(P.cutaway)
+                    .padding(.top, 1)
+                Text(message)
+                    .font(T.callout)
+                    .foregroundStyle(P.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                Spacer(minLength: 0)
+                Button {
+                    state.lastError = nil
+                    state.lastErrorAction = nil
+                } label: {
+                    Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).foregroundStyle(P.ink3)
+                        .frame(width: 16, height: 16)
+                }
+                .buttonStyle(.plain)
+            }
+            if let action = state.lastErrorAction {
+                Button(action.title) { state.runErrorAction(action) }
+                    .buttonStyle(LinkButton(color: P.canopy))
+                    .padding(.leading, 18)
+            }
+        }
+        .padding(9)
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.field).fill(P.cutaway.opacity(0.10)))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.field).stroke(P.cutaway.opacity(0.28), lineWidth: 0.5))
+    }
+
     var header: some View {
         HStack(spacing: 8) {
             DropMark(size: 16)
             Text("Tellwise").font(T.headline).foregroundStyle(P.ink)
+            Button {
+                state.settingsPane = .models
+                openSettings()
+            } label: {
+                Text(L(dynamic: state.provider))
+                    .font(T.caption)
+                    .foregroundStyle(state.missingKey != nil ? P.hold : P.ink2)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(P.surfaceSunken))
+            }
+            .buttonStyle(.plain)
+            .help(state.providerSpec)
             Spacer()
             HStack(spacing: 5) {
                 Circle().fill(statusText.1).frame(width: 6, height: 6)
@@ -95,7 +145,17 @@ struct PopoverView: View {
                 .foregroundStyle(P.ink)
                 .focused($askFocused)
                 .onSubmit { state.ask(state.draft) }
-            Keycap(text: state.talkKey.label)
+            if !state.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Button { state.ask(state.draft) } label: {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 18))
+                        .foregroundStyle(P.canopy)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Send")
+            } else if !state.talkKey.isDisabled {
+                Keycap(text: state.talkKeyLabel)
+            }
         }
         .padding(.leading, 6)
         .padding(.trailing, 8)
@@ -104,30 +164,85 @@ struct PopoverView: View {
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.field).stroke(askFocused ? P.canopy.opacity(0.6) : P.hairline, lineWidth: askFocused ? 1.5 : 0.5))
     }
 
-    /// Live: always-on voice + screen session (README: Live mode).
+    /// Continuous voice (Live): hands-free always-on voice + screen session.
     var liveToggle: some View {
-        HStack(spacing: 8) {
-            Circle().fill(state.live ? P.canopy : P.ink3).frame(width: 6, height: 6)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Live").font(T.label).foregroundStyle(P.ink)
-                Text(state.live ? (state.liveDetail ?? L("Listening and watching")) : L("Talk while it watches and acts"))
-                    .font(T.caption).foregroundStyle(P.ink2).lineLimit(1)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Button { state.setLive(!state.live) } label: {
+                    ZStack {
+                        Circle().fill(state.live ? P.canopy : P.surfaceSunken)
+                        Image(systemName: state.live ? "waveform" : "waveform")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(state.live ? .white : (state.liveError != nil ? P.cutaway : P.canopy))
+                    }
+                    .frame(width: 26, height: 26)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Continuous voice")
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 5) {
+                        Text("Continuous voice").font(T.label).foregroundStyle(P.ink)
+                        Text("Live")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(state.live ? .white : P.ink2)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(state.live ? P.canopy : P.surfaceSunken))
+                    }
+                    Text(state.live ? (state.liveDetail ?? L("Listening and watching")) : L("Talk continuously without holding keys"))
+                        .font(T.caption).foregroundStyle(P.ink2).lineLimit(1)
+                }
+                Spacer()
+                Toggle("", isOn: Binding(get: { state.live }, set: { state.setLive($0) }))
+                    .toggleStyle(.switch).controlSize(.small).labelsHidden()
+                    .accessibilityLabel("Continuous voice")
             }
-            Spacer()
-            Toggle("", isOn: Binding(get: { state.live }, set: { state.setLive($0) }))
-                .toggleStyle(.switch).controlSize(.small).labelsHidden()
-                .accessibilityLabel("Live mode")
+            if let err = state.liveError, !state.live {
+                HStack(spacing: 6) {
+                    Text(err)
+                        .font(T.caption)
+                        .foregroundStyle(P.cutaway)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button { state.liveError = nil } label: {
+                        Image(systemName: "xmark").font(.system(size: 9)).foregroundStyle(P.ink3)
+                    }.buttonStyle(.plain)
+                }
+                .padding(.leading, 34)
+            }
         }
     }
 
     var mode: some View {
         VStack(alignment: .leading, spacing: 7) {
             liveToggle.padding(.bottom, 3)
-            ModeSegments(mode: $state.mode, driveAllowed: state.driveConsent)
-            Text(BrainLaunch.provider(named: state.provider).scripted
-                 ? L("The Demo model always runs as a dry run: it plans and clicks nothing.")
-                 : state.mode.note).font(T.callout).foregroundStyle(P.ink2)
-                .animation(Theme.Motion.snappy, value: state.mode)
+            ModeSegments(mode: $state.mode, driveAllowed: state.driveConsent) {
+                confirmingDrive = true
+            }
+            if confirmingDrive && !state.driveConsent {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Drive uses your real mouse and keyboard. Press Esc twice to stop.")
+                        .font(T.caption).foregroundStyle(P.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 8) {
+                        Button("Enable Drive") {
+                            state.driveConsent = true
+                            state.mode = .drive
+                            confirmingDrive = false
+                        }.buttonStyle(PrimaryButton())
+                        Button("Cancel") { confirmingDrive = false }
+                            .buttonStyle(SecondaryButton())
+                    }
+                }
+                .padding(8)
+                .background(RoundedRectangle(cornerRadius: Theme.Radius.field).fill(P.hold.opacity(0.10)))
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.field).stroke(P.hold.opacity(0.3), lineWidth: 0.5))
+            } else {
+                Text(BrainLaunch.provider(named: state.provider).scripted
+                     ? L("The Demo model always runs as a dry run: it plans and clicks nothing.")
+                     : state.mode.note).font(T.callout).foregroundStyle(P.ink2)
+                    .animation(Theme.Motion.snappy, value: state.mode)
+            }
         }
     }
 
@@ -203,6 +318,11 @@ struct PopoverView: View {
                 }
                 .frame(height: 26)
                 .accessibilityElement(children: .combine)
+                .contextMenu {
+                    Button(role: .destructive) { state.deleteTask(id: t.id) } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
+                }
             }
         }
     }

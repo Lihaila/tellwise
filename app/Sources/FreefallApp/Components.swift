@@ -35,14 +35,21 @@ struct Keycap: View {
 struct ModeSegments: View {
     @Binding var mode: InputMode
     var driveAllowed: Bool
+    var onRequestDrive: (() -> Void)? = nil
     var body: some View {
         HStack(spacing: 2) {
             ForEach(InputMode.allCases, id: \.self) { m in
-                let disabled = m == .drive && !driveAllowed
-                Button { if !disabled { mode = m } } label: {
+                let needsConsent = m == .drive && !driveAllowed
+                Button {
+                    if needsConsent {
+                        onRequestDrive?()
+                    } else {
+                        mode = m
+                    }
+                } label: {
                     Text(m.title)
                         .font(.system(size: 12, weight: mode == m ? .semibold : .regular))
-                        .foregroundStyle(disabled ? P.ink3 : P.ink)
+                        .foregroundStyle(needsConsent ? P.ink2 : P.ink)
                         .frame(maxWidth: .infinity)
                         .frame(height: 24)
                         .background {
@@ -54,7 +61,7 @@ struct ModeSegments: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(disabled ? L("Turn on Allow Drive mode in Settings first") : m.note)
+                .help(needsConsent ? L("Click to enable Drive mode") : m.note)
                 .accessibilityLabel(m.title)
                 .accessibilityAddTraits(mode == m ? .isSelected : [])
             }

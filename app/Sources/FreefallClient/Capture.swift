@@ -31,8 +31,8 @@ public struct CapturedFrame: Sendable {
 
 public struct CaptureOptions: Sendable {
     public var maxFPS: Double = 4
-    public var maxEdge: Int = 1280
-    public var jpegQuality: Double = 0.7
+    public var maxEdge: Int = 1024
+    public var jpegQuality: Double = 0.55
     /// Send at least one frame this often even when nothing changed (s).
     public var heartbeat: Double = 1.0
     /// Let the model see Freefall's own windows (overlay, popover).

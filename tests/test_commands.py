@@ -33,6 +33,9 @@ def test_basic_verbs():
     assert cmd('task add "buy milk"').args == {"op": "add", "text": "buy milk"}
     assert cmd("task activate 3").args == {"op": "activate", "id": 3}
     assert cmd("task done 3").args == {"op": "done", "id": 3}
+    assert cmd('open "Safari"').args == {"target": "Safari"}
+    assert cmd('open "https://example.com"').args == {"target": "https://example.com"}
+    assert cmd('launch "微信"').args == {"target": "微信"}
 
 
 def test_lenient_forms():
@@ -63,6 +66,9 @@ def test_rejections():
     assert isinstance(parse_line("click 1 2 sideways"), Rejected)
     assert isinstance(parse_line("task activate abc"), Rejected)
     assert isinstance(parse_line('type ""'), Rejected)
+    assert isinstance(parse_line('open ""'), Rejected)
+    assert isinstance(parse_line('open "file:///etc/passwd"'), Rejected)
+    assert isinstance(parse_line('open "javascript:alert(1)"'), Rejected)
 
 
 def test_incremental_parser_emits_only_complete_lines():

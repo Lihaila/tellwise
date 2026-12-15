@@ -4,6 +4,7 @@ import asyncio
 import json
 import math
 import struct
+import sys
 import uuid
 from dataclasses import asdict
 from io import BytesIO
@@ -19,10 +20,10 @@ from ..providers import get_provider
 from ..tasks import TaskStore
 from ..types import Frame
 from .dispatch import DryRunOnly, SessionBrain, WireGate, WireSink, scripted
+from .fastpath import fast_app_command  # noqa: F401  (re-exported)
 
 HEADER = struct.Struct(">BdI")
 MODES = {"dry-run", "background", "drive"}
-
 
 class Session:
     def __init__(self, cfg, ws=None):
@@ -251,12 +252,11 @@ class Session:
                             }
                         )
             case "input.audio.end":
-                if (
-                    not self.audio
-                    or self.transcription
-                    and not self.transcription.done()
-                ):
+                if self.transcription and not self.transcription.done():
                     raise ValueError("missing audio or busy")
+                if not self.audio:
+                    await self.label("Listening")
+                    return
                 self.transcription = asyncio.create_task(self.listen(bytes(self.audio)))
                 self.audio.clear()
             case "input.text.append":
@@ -351,6 +351,7 @@ class Session:
             gate=WireGate(self, decision),
             printer=lambda _: None,
             pointer=self.pointer(),
+            ax_elements=self.ax_snapshot if "ax.query" in self.capabilities else None,
             telemetry=self.telemetry,
             config=BrainConfig(
                 dry_run=self.mode == "dry-run",
@@ -404,20 +405,41 @@ class Session:
         try:
             await self.publish_tasks()
             await self.label("Thinking")
+            fast_line = None
+            if not self.local and self.mode != "dry-run" and not self.target_app and not scripted(self.cfg.provider):
+                fast_line = fast_app_command(t.title)
+            if fast_line and self.ring.newest() is not None:
+                await b.raw([fast_line])
+                last = b.timings[-1] if b.timings else None
+                if last is not None and not last.extra.get("error") and last.extra.get("verdict") != "deny":
+                    self.tasks.note(fast_line, t.id)
+                    self.tasks.done(t.id)
+                    self.current = None
+                    await self.publish_tasks()
+                    await self.label("Listening")
+                    return
+                # Target wasn't an installed/running app: fall through cleanly to full VLM planner.
+                b = self.brain(planning=True)
             async with asyncio.timeout(self.cfg.max_seconds):
                 await self.fresh()
                 result = await b.run(t.title)
-            self.tasks.note(result.summary or result.status, t.id)
+            self.tasks.note(result.summary or result.error or result.status, t.id)
             if result.status != "done":
                 self.stopped.add(t.id)
+                msg = (result.error or result.summary or "Task ended without verification")[:200]
+                print(f"task #{t.id} {result.status}: {msg}", file=sys.stderr, flush=True)
                 await self.emit(
                     "error",
                     code=result.status,
-                    message="Task ended without verification",
+                    message=msg,
                 )
-        except Exception:
+        except Exception as exc:
             self.stopped.add(t.id)
-            await self.emit("error", code="task", message="Task failed")
+            msg = f"{type(exc).__name__}: {exc}"[:200]
+            self.last_error = msg
+            self.tasks.note(msg, t.id)
+            print(f"task #{t.id} failed: {msg}", file=sys.stderr, flush=True)
+            await self.emit("error", code="task", message=msg)
         self.tasks.done(t.id)
         self.current = None
         await self.publish_tasks()
@@ -425,23 +447,48 @@ class Session:
 
     # ------------------------------------------------------------- live mode
     async def live_start(self, provider=None):
-        from ..live import LiveAgent, ProviderGrounder, Resolver, make_backend
+        from ..live import HandsFreeLiveAgent, LiveAgent, ProviderGrounder, Resolver, make_backend
 
         if self.live is not None or self.guard_tripped():
             return
         cfg = self.cfg
         spec = provider or cfg.live_provider
+        if spec.lower().startswith("handsfree"):
+            try:
+                agent = HandsFreeLiveAgent(self)
+                await agent.start()
+            except NoSTT:
+                await self.emit("live.state", on=False, provider=spec, error="no_stt")
+                return
+            except Exception as exc:
+                msg = f"{type(exc).__name__}: {exc}"[:200]
+                self.last_error = msg
+                print(f"handsfree live failed: {msg}", file=sys.stderr, flush=True)
+                await self.emit("live.state", on=False, provider=spec, error=msg)
+                return
+            self.live = agent
+            self.audio.clear()
+            await self.emit("live.state", on=True, provider=agent.backend.name, fps=agent.backend.max_fps, audio_rate=24000)
+            await self.label("Listening")
+            return
         try:
             backend = make_backend(spec, cfg, silence_ms=cfg.live_silence_ms)
         except Exception as exc:  # e.g. no key: say so, keep the session
             missing = "key" in str(exc).lower()
-            await self.emit("live.state", on=False, provider=spec,
-                            error="no_key" if missing else "cannot start the live session")
+            msg = "no_key" if missing else f"{type(exc).__name__}: {exc}"[:200]
+            self.last_error = msg
+            print(f"live backend error ({spec}): {exc}", file=sys.stderr, flush=True)
+            await self.emit("live.state", on=False, provider=spec, error=msg)
             return
+        from ..cli import _vendor_has_key
+
         grounder = None
-        if cfg.grounder:
+        for gspec in (cfg.grounder, cfg.provider):
+            if not gspec or scripted(gspec) or not _vendor_has_key(cfg, gspec):
+                continue
             try:
-                grounder = ProviderGrounder(cfg.grounder, cfg)
+                grounder = ProviderGrounder(gspec, cfg)
+                break
             except Exception:
                 grounder = None
         ax = self.ax_query if "ax.query" in self.capabilities else None
@@ -450,10 +497,13 @@ class Session:
         agent = LiveAgent(self, backend, resolver, decider)
         try:
             await agent.start()
-        except Exception:
+        except Exception as exc:
             await backend.close()
-            await self.emit("live.state", on=False, provider=backend.name, error="cannot start the live session")
-            raise ValueError("live session failed to start")
+            msg = f"{type(exc).__name__}: {exc}"[:200]
+            self.last_error = msg
+            print(f"live connect failed ({backend.name}): {msg}", file=sys.stderr, flush=True)
+            await self.emit("live.state", on=False, provider=backend.name, error=msg)
+            return
         self.live = agent
         self.audio.clear()
         await self.emit("live.state", on=True, provider=backend.name, fps=backend.max_fps, audio_rate=24000)
@@ -464,6 +514,16 @@ class Session:
         if agent is not None:
             await agent.close()
             await self.emit("live.state", on=False, provider=agent.backend.name)
+
+    async def ax_snapshot(self):
+        """Fast Accessibility snapshot (app name + elements) for the planner."""
+        key = "ax_" + uuid.uuid4().hex
+        reply = await self.request(key, "ax.query", 0.6, query_id=key)
+        if not reply:
+            return None, []
+        app_name = reply.get("app") if isinstance(reply.get("app"), str) else None
+        els = [e for e in reply.get("elements", []) if isinstance(e, dict)]
+        return app_name, els
 
     async def ax_query(self):
         """Actionable elements of the session's target app (only that app when

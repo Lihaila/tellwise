@@ -73,9 +73,9 @@ class Config:
     dry_run: bool = True
 
     # capture
-    max_edge: int = 1280
+    max_edge: int = 1024
     fps: float = 4.0
-    jpeg_quality: int = 70
+    jpeg_quality: int = 55
     change_threshold: float = 1.5  # mean abs diff (0..255) on a small gray thumbnail
     heartbeat_s: float = 2.0  # keep a frame at least this often even if unchanged
     ring_size: int = 8
@@ -85,9 +85,9 @@ class Config:
     # brain
     max_turns: int = 6
     max_seconds: float = 120.0
-    max_tokens: int = 600
+    max_tokens: int = 1200
     frames_per_turn: int = 1
-    app_response_timeout_s: float = 1.5
+    app_response_timeout_s: float = 0.6
     coordinate_space: str = "auto"  # how the planner writes X Y: auto (per provider) | pixels | norm1000
 
     # safety

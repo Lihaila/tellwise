@@ -35,20 +35,68 @@ ROLE_WORDS: dict[str, set[str]] = {
     "checkbox": {"AXCheckBox"},
     "tab": {"AXTab", "AXRadioButton"},
     "menu": {"AXMenuItem", "AXMenuButton", "AXPopUpButton", "AXMenuBarItem"},
+    # CJK role words
+    "输入框": TEXT_ROLES,
+    "文本框": TEXT_ROLES,
+    "搜索框": TEXT_ROLES,
+    "搜索栏": TEXT_ROLES,
+    "地址栏": TEXT_ROLES,
+    "按钮": BUTTON_ROLES,
+    "按键": BUTTON_ROLES,
+    "链接": {"AXLink"},
+    "复选框": {"AXCheckBox"},
+    "勾选框": {"AXCheckBox"},
+    "标签页": {"AXTab", "AXRadioButton"},
+    "菜单": {"AXMenuItem", "AXMenuButton", "AXPopUpButton", "AXMenuBarItem"},
 }
 ORDINALS = {
     "first": 1, "1st": 1, "second": 2, "2nd": 2, "third": 3, "3rd": 3, "fourth": 4, "4th": 4,
     "fifth": 5, "5th": 5, "sixth": 6, "6th": 6, "seventh": 7, "eighth": 8, "ninth": 9, "tenth": 10,
     "last": -1,
+    "第一": 1, "第一个": 1, "第1": 1, "第1个": 1,
+    "第二": 2, "第二个": 2, "第2": 2, "第2个": 2,
+    "第三": 3, "第三个": 3, "第3": 3, "第3个": 3,
+    "第四": 4, "第四个": 4, "第4": 4, "第4个": 4,
+    "第五": 5, "第五个": 5, "第5": 5, "第5个": 5,
+    "最后": -1, "最后一个": -1,
 }
-STOP = {"the", "a", "an", "on", "in", "of", "to", "at", "for", "please", "that", "this", "it", "one", "item", "element", "named", "called", "labeled", "with", "list", "page", "screen", "window", "click", "open", "press", "tap"}
+STOP = {
+    "the", "a", "an", "on", "in", "of", "to", "at", "for", "please", "that", "this", "it", "one",
+    "item", "element", "named", "called", "labeled", "with", "list", "page", "screen", "window",
+    "click", "open", "press", "tap",
+    "的", "个", "这个", "那个", "请", "帮我", "点击", "打开", "按下", "按", "里", "中", "上面", "下面",
+}
 INTERACTIVE = TEXT_ROLES | BUTTON_ROLES | {"AXCell", "AXRow", "AXMenuBarItem", "AXDisclosureTriangle", "AXImage", "AXStaticText"}
+_CJK_RE = re.compile(r"[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]+")
+_CJK_SPECIAL = sorted(
+    [k for k in (*ROLE_WORDS, *ORDINALS, *STOP) if _CJK_RE.search(k)],
+    key=len,
+    reverse=True,
+)
 
 
 def words(text: str) -> list[str]:
-    out = []
-    for w in re.findall(r"[a-z0-9]+", text.lower()):
+    out: list[str] = []
+    lower = text.lower()
+    for w in re.findall(r"[a-z0-9]+", lower):
         out.append(w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w)
+    # Extract CJK tokens: split out known role/ordinal/stop words first, keep remaining runs.
+    for run in _CJK_RE.findall(lower):
+        i = 0
+        buf = ""
+        while i < len(run):
+            matched = next((kw for kw in _CJK_SPECIAL if run.startswith(kw, i)), None)
+            if matched:
+                if buf:
+                    out.append(buf)
+                    buf = ""
+                out.append(matched)
+                i += len(matched)
+            else:
+                buf += run[i]
+                i += 1
+        if buf:
+            out.append(buf)
     return out
 
 
@@ -76,11 +124,19 @@ def describe(c: dict) -> str:
 
 
 def score_candidate(target_words: list[str], roles: set[str] | None, c: dict) -> float:
-    cw = set(words(candidate_text(c)))
+    raw_text = candidate_text(c).lower()
+    cw = set(words(raw_text))
     if not target_words:
         s = 0.6 if roles else 0.0
     else:
-        hit = sum(1 for w in target_words if w in cw or any(x.startswith(w) or w.startswith(x) for x in cw if len(x) > 2))
+        hit = 0
+        for w in target_words:
+            if w in cw:
+                hit += 1
+            elif _CJK_RE.search(w) and w in raw_text:
+                hit += 1
+            elif any(x.startswith(w) or w.startswith(x) for x in cw if len(x) > 2):
+                hit += 1
         s = hit / len(target_words)
     role = c.get("role", "")
     if roles:

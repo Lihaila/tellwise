@@ -8,6 +8,7 @@ struct HistoryView: View {
     @ObservedObject var state: AppState
     @State var selection: String?
     @State var query = ""
+    @State var confirmClear = false
 
     var filtered: [TaskRecord] {
         query.isEmpty ? state.tasks : state.tasks.filter { $0.title.localizedCaseInsensitiveContains(query) }
@@ -27,11 +28,40 @@ struct HistoryView: View {
             List(selection: $selection) {
                 ForEach(groups, id: \.0) { g in
                     Section(g.0) {
-                        ForEach(g.1) { t in row(t).tag(t.id) }
+                        ForEach(g.1) { t in
+                            row(t)
+                                .tag(t.id)
+                                .contextMenu {
+                                    if t.state != "active" {
+                                        Button(role: .destructive) { removeTask(t.id) } label: {
+                                            Label("Delete", systemImage: "trash")
+                                        }
+                                    }
+                                }
+                        }
                     }
                 }
             }
+            .onDeleteCommand {
+                if let id = selection, state.tasks.first(where: { $0.id == id })?.state != "active" {
+                    removeTask(id)
+                }
+            }
             .searchable(text: $query, placement: .sidebar, prompt: "Search tasks")
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if state.tasks.contains(where: { $0.state != "active" }) {
+                    VStack(spacing: 0) {
+                        Divider().overlay(P.hairline)
+                        HStack {
+                            Spacer()
+                            Button("Clear history") { confirmClear = true }
+                                .buttonStyle(LinkButton(color: P.ink2))
+                            Spacer()
+                        }
+                        .padding(.vertical, 8)
+                    }
+                }
+            }
             .navigationSplitViewColumnWidth(230)
         } detail: {
             if let t = state.tasks.first(where: { $0.id == selection }) ?? state.tasks.first(where: { $0.state != "active" }) ?? state.tasks.first {
@@ -42,8 +72,24 @@ struct HistoryView: View {
         }
         .tint(P.canopy)
         .frame(width: 780, height: 520)
+        .alert("Clear task history?", isPresented: $confirmClear) {
+            Button("Clear history", role: .destructive) {
+                state.clearHistory()
+                selection = state.tasks.first?.id
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes all finished tasks from History on this Mac.")
+        }
         .onAppear {
             if selection == nil { selection = (state.tasks.first { $0.state != "active" } ?? state.tasks.first)?.id }
+        }
+    }
+
+    private func removeTask(_ id: String) {
+        state.deleteTask(id: id)
+        if selection == id {
+            selection = (state.tasks.first { $0.state != "active" } ?? state.tasks.first)?.id
         }
     }
 
@@ -92,6 +138,13 @@ struct HistoryView: View {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(log, forType: .string)
                     }.buttonStyle(SecondaryButton())
+                    Spacer()
+                    if t.state != "active" {
+                        Button(role: .destructive) { removeTask(t.id) } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                        .buttonStyle(SecondaryButton())
+                    }
                 }
             }
             .padding(20)
