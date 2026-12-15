@@ -330,11 +330,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 }
 
+/// The hidden title bar strip: drag moves the window, double-click zooms it
+/// (when it can be resized), like a normal title bar.
+struct WindowDragStrip: NSViewRepresentable {
+    final class Strip: NSView {
+        override var mouseDownCanMoveWindow: Bool { true }
+        override func mouseDown(with event: NSEvent) {
+            guard let window else { return }
+            if event.clickCount == 2, window.styleMask.contains(.resizable) {
+                window.zoom(nil)
+            } else {
+                window.performDrag(with: event)
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> NSView { Strip() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
 enum AppWindows {
     static func make(_ name: String, state: AppState, onboardingDone: @escaping () -> Void = {}) -> NSWindow {
         let view: AnyView
         var style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable]
         var title = "Tellwise"
+        var initialSize: NSSize?
         switch name {
         case "onboarding":
             view = AnyView(OnboardingView(state: state, finish: onboardingDone))
@@ -342,18 +362,32 @@ enum AppWindows {
         case "settings":
             view = AnyView(SettingsView(state: state))
             title = L("Settings")
-            style.insert(.fullSizeContentView)
+            style.formUnion([.fullSizeContentView, .resizable])
+            initialSize = NSSize(width: 700, height: 540)
         case "history":
             view = AnyView(HistoryView(state: state))
             title = L("History")
-            style.insert(.fullSizeContentView)
+            style.formUnion([.fullSizeContentView, .resizable])
+            initialSize = NSSize(width: 780, height: 520)
         default:
             view = AnyView(PopoverView(state: state).background(.regularMaterial))
         }
-        let host = NSHostingController(rootView: view)
+        let hidesTitleBar = style.contains(.fullSizeContentView)
+        let root = hidesTitleBar
+            ? AnyView(view.overlay(alignment: .top) {
+                // Content runs under the hidden title bar, and a list there
+                // swallows the drag: this strip gives it back to the window.
+                WindowDragStrip().frame(height: 28).ignoresSafeArea()
+            })
+            : view
+        let host = NSHostingController(rootView: root)
+        // Resizable windows follow the view's minimum size, not its ideal size.
+        if style.contains(.resizable) { host.sizingOptions = [.minSize] }
         let w = NSWindow(contentViewController: host)
         w.styleMask = style
         w.title = title
+        w.isMovableByWindowBackground = true
+        if let initialSize { w.setContentSize(initialSize) }
         if name == "onboarding" {
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden

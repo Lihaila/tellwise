@@ -25,6 +25,7 @@ struct HistoryView: View {
 
     var body: some View {
         NavigationSplitView {
+            VStack(spacing: 0) {
             List(selection: $selection) {
                 ForEach(groups, id: \.0) { g in
                     Section(g.0) {
@@ -47,21 +48,20 @@ struct HistoryView: View {
                     removeTask(id)
                 }
             }
-            .searchable(text: $query, placement: .sidebar, prompt: "Search tasks")
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if state.tasks.contains(where: { $0.state != "active" }) {
-                    VStack(spacing: 0) {
-                        Divider().overlay(P.hairline)
-                        HStack {
-                            Spacer()
-                            Button("Clear history") { confirmClear = true }
-                                .buttonStyle(LinkButton(color: P.ink2))
-                            Spacer()
-                        }
-                        .padding(.vertical, 8)
-                    }
+            // A row of its own under the list, not an inset over it: rows
+            // scrolled behind an inset showed through the sidebar glass.
+            if state.tasks.contains(where: { $0.state != "active" }) {
+                Button { confirmClear = true } label: {
+                    Label("Clear history", systemImage: "trash").font(T.caption)
                 }
+                .buttonStyle(.borderless)
+                .foregroundStyle(P.ink2)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
             }
+            }
+            .listStyle(.sidebar)
+            .searchable(text: $query, placement: .sidebar, prompt: "Search tasks")
             .navigationSplitViewColumnWidth(230)
         } detail: {
             if let t = state.tasks.first(where: { $0.id == selection }) ?? state.tasks.first(where: { $0.state != "active" }) ?? state.tasks.first {
@@ -71,7 +71,7 @@ struct HistoryView: View {
             }
         }
         .tint(P.canopy)
-        .frame(width: 780, height: 520)
+        .frame(minWidth: 780, idealWidth: 780, maxWidth: .infinity, minHeight: 520, idealHeight: 520, maxHeight: .infinity)
         .alert("Clear task history?", isPresented: $confirmClear) {
             Button("Clear history", role: .destructive) {
                 state.clearHistory()
@@ -98,10 +98,11 @@ struct HistoryView: View {
             StepGlyph(status: t.state == "active" ? .active : t.landed ? .done : .failed)
             VStack(alignment: .leading, spacing: 1) {
                 Text(t.title).font(T.body).lineLimit(1)
-                Text(t.started.formatted(date: .omitted, time: .shortened)).font(T.caption).foregroundStyle(P.ink3)
+                // Hierarchical styles, not fixed greys: they stay readable on the selection.
+                Text(t.started.formatted(date: .omitted, time: .shortened)).font(T.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Text(formatDuration(t.duration)).font(T.mono.monospacedDigit()).foregroundStyle(P.ink3)
+            Text(formatDuration(t.duration)).font(T.number).foregroundStyle(.secondary)
         }
         .frame(height: 34)
         .accessibilityElement(children: .combine)
@@ -185,14 +186,14 @@ struct HistoryView: View {
 
     func actionRow(_ n: Int, _ s: Step, scale: Double) -> some View {
         let values = [s.see, s.send, s.think, s.act, s.app, s.check].map { $0 ?? 0 }
-        let width: Double = 230
+        let width: Double = 180
         return HStack(spacing: 10) {
-            Text("\(n)").font(T.mono).foregroundStyle(P.ink3).frame(width: 16, alignment: .leading)
+            Text("\(n)").font(T.number).foregroundStyle(P.ink3).frame(width: 16, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(s.line).font(T.mono).foregroundStyle(P.ink).lineLimit(1)
                 Text(s.text).font(T.caption).foregroundStyle(P.ink3).lineLimit(1)
             }
-            .frame(width: 170, alignment: .leading)
+            .frame(minWidth: 130, maxWidth: .infinity, alignment: .leading)
             Image(systemName: s.ok ? "checkmark" : "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(s.ok ? P.canopy : P.cutaway)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 1) {
@@ -218,8 +219,8 @@ struct HistoryView: View {
             }
             .help(zip(Self.clockNames, values).map { "\($0) \(Int($1)) ms" }.joined(separator: "  "))
             Spacer()
-            Text(String(format: "%.2f s", s.totalMs / 1000)).font(T.monoStrong.monospacedDigit()).foregroundStyle(P.ink)
-                .fixedSize().frame(width: 58, alignment: .trailing)
+            Text(String(format: "%.2f s", s.totalMs / 1000)).font(T.numberStrong).foregroundStyle(P.ink)
+                .fixedSize().frame(width: 52, alignment: .trailing)
         }
         .padding(.vertical, 9)
         .accessibilityElement(children: .ignore)

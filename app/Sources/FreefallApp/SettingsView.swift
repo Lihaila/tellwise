@@ -59,7 +59,7 @@ struct SettingsView: View {
             }
         }
         .tint(P.canopy)
-        .frame(width: 700, height: 540)
+        .frame(minWidth: 700, idealWidth: 700, maxWidth: .infinity, minHeight: 540, idealHeight: 540, maxHeight: .infinity)
         .onAppear { syncKeyAccountToProvider() }
         .onChange(of: state.provider) { _, _ in syncKeyAccountToProvider() }
         .onDisappear {
@@ -101,7 +101,10 @@ struct SettingsView: View {
                 }
             }
             Section(header: FormHeader("Behaviour")) {
-                LabeledContent("Input mode") {
+                // A plain row: LabeledContent pins the label to the top of a tall control.
+                HStack {
+                    Text("Input mode")
+                    Spacer()
                     ModeSegments(mode: $state.mode, driveAllowed: state.driveConsent) {
                         state.driveConsent = true
                         state.mode = .drive
@@ -111,9 +114,16 @@ struct SettingsView: View {
                     HStack {
                         Text("Speed")
                         Spacer()
-                        Text("Careful").font(T.caption).foregroundStyle(P.ink3)
-                        Slider(value: $state.speed, in: 0...1, step: 0.5).frame(width: 150)
-                        Text("Fast").font(T.caption).foregroundStyle(P.ink3)
+                        // The slider's own end labels sit tight against the track.
+                        Slider(value: $state.speed, in: 0...1, step: 0.5) {
+                            EmptyView()
+                        } minimumValueLabel: {
+                            Text("Careful").font(T.caption).foregroundStyle(P.ink2)
+                        } maximumValueLabel: {
+                            Text("Fast").font(T.caption).foregroundStyle(P.ink2)
+                        }
+                        .labelsHidden()
+                        .frame(width: 250)
                     }
                     Text("Careful waits for the screen to settle after every step.").font(T.callout).foregroundStyle(P.ink2)
                 }
@@ -149,7 +159,7 @@ struct SettingsView: View {
         Section(header: FormHeader("Safety")) {
             Toggle("Confirm before sending, deleting or paying", isOn: $state.confirmRisky)
             Stepper(value: $state.countdown, in: 1...10) {
-                HStack { Text("Countdown"); Spacer(); Text("\(state.countdown) s").font(T.mono.monospacedDigit()).foregroundStyle(P.ink2) }
+                HStack { Text("Countdown"); Spacer(); Text("\(state.countdown) s").font(T.number).foregroundStyle(P.ink2) }
             }
             Toggle(isOn: $state.driveConsent) {
                 VStack(alignment: .leading, spacing: 2) {

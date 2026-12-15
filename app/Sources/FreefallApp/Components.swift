@@ -93,15 +93,18 @@ extension InputMode {
 struct StepGlyph: View {
     let status: Step.Status
     var time: Double = 0
+    /// .increased on a selected list row: draw in white so blue stays visible on blue.
+    @Environment(\.backgroundProminence) private var prominence
+    private var onSelection: Bool { prominence == .increased }
     var body: some View {
         ZStack {
             switch status {
             case .done:
-                Circle().fill(P.canopySoft)
-                Image(systemName: "checkmark").font(.system(size: 7.5, weight: .bold)).foregroundStyle(P.canopy)
+                Circle().fill(onSelection ? Color.white.opacity(0.25) : P.canopySoft)
+                Image(systemName: "checkmark").font(.system(size: 7.5, weight: .bold)).foregroundStyle(onSelection ? .white : P.canopy)
             case .active:
-                Circle().fill(P.canopySoft)
-                Circle().fill(P.canopy).frame(width: 6, height: 6)
+                Circle().fill(onSelection ? Color.white.opacity(0.25) : P.canopySoft)
+                Circle().fill(onSelection ? .white : P.canopy).frame(width: 6, height: 6)
                     .opacity(Theme.Motion.reduce ? 1 : 0.5 + 0.5 * cos(time * 4))
             case .waiting:
                 Circle().stroke(P.hold, lineWidth: 2).padding(2)
@@ -122,7 +125,7 @@ struct SectionHeader: View {
     var trailing: AnyView? = nil
     var body: some View {
         HStack {
-            Text(text).font(T.caption).foregroundStyle(P.ink3)
+            Text(text).font(T.label).foregroundStyle(P.ink2)
             Spacer()
             trailing
         }
@@ -185,7 +188,7 @@ struct CanopySwitch: ToggleStyle {
 struct FormHeader: View {
     let text: LocalizedStringKey
     init(_ text: LocalizedStringKey) { self.text = text }
-    var body: some View { Text(text).font(T.caption).foregroundStyle(P.ink3) }
+    var body: some View { Text(text).font(T.label).foregroundStyle(P.ink2) }
 }
 
 func formatDuration(_ s: Double) -> String {
