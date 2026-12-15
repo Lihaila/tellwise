@@ -86,8 +86,8 @@ public final class LocalTranscriber {
         if let early { self.early = nil; finish(early); return }
         request?.endAudio()
         // The recognizer normally answers within a second; don't wait forever.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
-            guard let self, self.done != nil else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [self] in
+            guard self.done != nil else { return }
             self.task?.cancel()
             self.finish(self.latest.isEmpty ? .failure(.nothingHeard) : .success(self.latest))
         }

@@ -69,6 +69,8 @@ final class AppState: ObservableObject {
     @Published var voiceLocale: String { didSet { defaults.set(voiceLocale, forKey: "voiceLocale") } }
     @Published var talkKey: TalkKey { didSet { defaults.set(talkKey.rawValue, forKey: "talkKey") } }
     var localVoice: LocalTranscriber?
+    /// Held until its transcript arrives: nothing else keeps it alive after the key is released.
+    var finishingVoice: LocalTranscriber?
 
     @Published var status: ConnectionStatus = .off
     @Published var label: BuddyState = .idle
@@ -410,10 +412,12 @@ final class AppState: ObservableObject {
             mic.stop()
             listening = false
             localVoice = nil
+            finishingVoice = t
             overlay.model.setMicLevel(0)
             overlay.model.set(state: .thinking)
             t.end { [weak self] result in
                 guard let self else { return }
+                self.finishingVoice = nil
                 switch result {
                 case .success(let text):
                     self.overlay.model.transcript(text)
