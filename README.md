@@ -129,6 +129,13 @@ Live mode is a preview. Results with real models are still being measured, and t
 
 ## The macOS app
 
+<p align="center">
+  <img src="assets/tellwise-popover.png" alt="The Tellwise menu-bar popover: a field to ask Tellwise to do something, the Dry-run, Background and Drive mode switch, and a running task with its steps." width="300">
+</p>
+<p align="center">
+  <img src="assets/tellwise-companion-states.png" alt="The Tellwise companion, a small speech bubble whose tail is the click point, in seven states: idle, listening, thinking, working, paused, error and done." width="760">
+</p>
+
 Tellwise for Mac is a menu-bar app in `app/` (Swift, macOS 14 or later). It captures the screen, streams it with your voice to the Tellwise brain, and runs the brain's commands. Build it with the Command Line Tools; Xcode is not needed.
 
 ```bash
@@ -232,7 +239,13 @@ Run `freefall serve` with the app connected and the MCP server drives the app th
 | `gemini-live:<model>` | Gemini Live API (audio and frames in) |
 | `gemini-computer-use:<model>` | Gemini Computer Use, actions converted to commands |
 | `openrouter:<model id>` | any model on OpenRouter, e.g. `openrouter:anthropic/claude-haiku-5.5` |
+| `qwen:<model>` | Qwen on Alibaba Cloud Model Studio (阿里云百炼), e.g. `qwen:qwen-vl-max`; key `DASHSCOPE_API_KEY` |
+| `kimi:<model>` | Kimi on Moonshot AI (月之暗面), e.g. `kimi:kimi-k2.6`; key `MOONSHOT_API_KEY` |
+| `glm:<model>` | GLM on Zhipu AI (智谱), e.g. `glm:glm-4.6v`; key `ZHIPUAI_API_KEY` |
+| `doubao:<model>` | Doubao on Volcengine Ark (火山方舟), e.g. `doubao:doubao-seed-2-0-lite-260215`; key `ARK_API_KEY` |
 | `ollama:<model>`, `lmstudio:<model>`, `vllm:<model>`, `openai-compatible:<model>` | local or self-hosted servers |
+
+The Chinese endpoints default to mainland China. Override one with `FREEFALL_<VENDOR>_BASE_URL`, for example `FREEFALL_QWEN_BASE_URL=https://dashscope-intl.aliyuncs.com/compatible-mode/v1` or `FREEFALL_KIMI_BASE_URL=https://api.moonshot.ai/v1`. The planner needs a vision model, so DeepSeek (text only) is not listed. Use a vision model ID, not a text-only one.
 
 Decision models (`--decider`): `openai:gpt-6-luna` (OpenAI Decisions API), `structured:<provider string>` (JSON answers from any provider above), `jev` (TypeSafe), `local` (offline heuristics, used when no key is set).
 

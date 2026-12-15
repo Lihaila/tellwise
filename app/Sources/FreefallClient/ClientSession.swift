@@ -437,7 +437,7 @@ public final class ClientSession {
             }
             return
         }
-        // The Drop flies to the target first; the action fires on landing.
+        // The companion flies to the target first; the action fires on landing.
         var target: CGPoint?
         if let pt = command.point, let m = mapping {
             let g = m.toGlobal(Double(pt.x), Double(pt.y))

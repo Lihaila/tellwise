@@ -8,7 +8,10 @@ import Testing
         #expect(BrainLaunch.spec(provider: "Local", model: "llava") == "ollama:llava")
         #expect(BrainLaunch.spec(provider: "Demo", model: "") == "fake:demo")
         #expect(BrainLaunch.spec(provider: "openai", model: "gpt-6-luna") == "openai:gpt-6-luna")
-        #expect(BrainLaunch.keyAccounts == ["OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY"])
+        #expect(BrainLaunch.keyAccounts == ["OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY",
+                                             "DASHSCOPE_API_KEY", "MOONSHOT_API_KEY", "ZHIPUAI_API_KEY", "ARK_API_KEY"])
+        #expect(BrainLaunch.spec(provider: "Qwen", model: "") == "qwen:qwen-vl-max")
+        #expect(BrainLaunch.spec(provider: "glm", model: "glm-4.6v") == "glm:glm-4.6v")
         #expect(BrainLaunch.provider(named: "Demo").keyAccount == nil)
     }
 

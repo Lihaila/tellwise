@@ -4,7 +4,7 @@ import FreefallClient
 import FreefallCore
 import SwiftUI
 
-// Freefall: menu-bar app. The Drop lives on screen; this shell is the quiet
+// Tellwise: menu-bar app. The companion lives on screen; this shell is the quiet
 // utility around it (popover, onboarding, settings, history).
 //
 //   Freefall.app                      normal launch
@@ -113,7 +113,7 @@ enum AppWindows {
     }
 }
 
-/// Menu-bar icon: Drop outline as a template image, plus a canopy dot while a task runs.
+/// Menu-bar icon: Speech-bubble outline as a template image, plus a canopy dot while a task runs.
 enum StatusIcon {
     static func image(running: Bool) -> NSImage {
         let size = NSSize(width: 18, height: 18)
@@ -139,7 +139,7 @@ enum StatusIcon {
             NSColor.black.setFill()
             arrow.fill()
             if running {
-                NSColor(srgbRed: 1, green: 0.384, blue: 0.2, alpha: 1).setFill()
+                NSColor(srgbRed: 0.388, green: 0.4, blue: 0.945, alpha: 1).setFill()
                 NSBezierPath(ovalIn: NSRect(x: 13, y: 13, width: 4, height: 4)).fill()
             }
             return true

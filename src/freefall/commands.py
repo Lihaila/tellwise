@@ -398,4 +398,7 @@ def coordinate_space(provider, override: str | None = None) -> str:
 
 def model_space(model: str) -> str:
     """Convention by model id, for adapters that serve many vendors' models."""
-    return NORM1000 if "gemini" in model.lower() else PIXELS
+    m = model.lower()
+    # Gemini, Qwen3-VL, GLM-V and Doubao Seed vision models are trained to
+    # point on a 0-1000 grid; the rest answer in pixels.
+    return NORM1000 if any(k in m for k in ("gemini", "qwen3", "glm", "doubao-seed", "seed-")) else PIXELS

@@ -171,7 +171,7 @@ public final class BuddyModel: ObservableObject {
         if let then, let f = flight { landing.append((f.startTime + f.duration + 0.05, then)) }
     }
 
-    /// Async variant for the executor: returns once the Drop has landed.
+    /// Async variant for the executor: returns once the companion has landed.
     public func flyAndLand(to target: CGPoint) async {
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
             DispatchQueue.main.async { self.fly(to: target) { c.resume() } }

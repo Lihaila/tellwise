@@ -449,7 +449,7 @@ enum KeychainStore {
     }
 }
 
-/// Permission checks; none of these prompt.
+/// Permission checks (polling never prompts; `request` does).
 final class PermissionsModel: ObservableObject {
     @Published var screen = CGPreflightScreenCaptureAccess()
     @Published var accessibility = AXIsProcessTrusted()
@@ -464,6 +464,28 @@ final class PermissionsModel: ObservableObject {
         screen = CGPreflightScreenCaptureAccess()
         accessibility = AXIsProcessTrusted()
         microphone = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+    }
+    /// Ask macOS first (shows the system prompt and adds Tellwise to the
+    /// list in System Settings; the Microphone list has no + button, so
+    /// without this the app never appears there). If access was already
+    /// refused, open the pane instead.
+    static func request(_ pane: String, refresh: @escaping () -> Void) {
+        switch pane {
+        case "Privacy_Microphone":
+            switch AVCaptureDevice.authorizationStatus(for: .audio) {
+            case .notDetermined:
+                AVCaptureDevice.requestAccess(for: .audio) { _ in DispatchQueue.main.async(execute: refresh) }
+            case .authorized: refresh()
+            default: open(pane)
+            }
+        case "Privacy_ScreenCapture":
+            if !CGPreflightScreenCaptureAccess() && !CGRequestScreenCaptureAccess() { open(pane) }
+        case "Privacy_Accessibility":
+            let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+            if !AXIsProcessTrustedWithOptions(opts) { open(pane) }
+        default:
+            open(pane)
+        }
     }
     static func open(_ pane: String) {
         if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") { NSWorkspace.shared.open(u) }

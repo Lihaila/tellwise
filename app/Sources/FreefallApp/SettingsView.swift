@@ -213,7 +213,7 @@ struct SettingsView: View {
         LabeledContent(name) {
             HStack {
                 Image(systemName: ok ? "checkmark.circle.fill" : "circle").foregroundStyle(ok ? P.landed : P.ink3)
-                Button("Open") { PermissionsModel.open(pane) }
+                Button(ok ? "Open" : "Allow") { ok ? PermissionsModel.open(pane) : PermissionsModel.request(pane) {} }
             }
         }
     }

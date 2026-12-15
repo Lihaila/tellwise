@@ -25,6 +25,10 @@ DEFAULT_KEY_ENVS: dict[str, list[str]] = {
     "deepgram": ["DEEPGRAM_API_KEY"],
     "typesafe": ["TYPESAFE_API_KEY"],
     "dashscope": ["DASHSCOPE_API_KEY"],
+    "qwen": ["DASHSCOPE_API_KEY"],
+    "kimi": ["MOONSHOT_API_KEY"],
+    "glm": ["ZHIPUAI_API_KEY", "ZAI_API_KEY"],
+    "doubao": ["ARK_API_KEY"],
     # Bearer key of a dexter-server started with DEXTER_SERVER_KEY (optional).
     "dexter": ["FREEFALL_DEXTER_KEY"],
 }
@@ -38,6 +42,13 @@ DEFAULT_BASE_URLS: dict[str, str] = {
     "lmstudio": "http://localhost:1234/v1",
     "vllm": "http://localhost:8000/v1",
     "openai-compatible": "http://localhost:8000/v1",
+    # Mainland China endpoints. Outside China, override with e.g.
+    # FREEFALL_QWEN_BASE_URL=https://dashscope-intl.aliyuncs.com/compatible-mode/v1
+    # or FREEFALL_KIMI_BASE_URL=https://api.moonshot.ai/v1.
+    "qwen": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "kimi": "https://api.moonshot.cn/v1",
+    "glm": "https://open.bigmodel.cn/api/paas/v4",
+    "doubao": "https://ark.cn-beijing.volces.com/api/v3",
 }
 
 FREEFALL_ENVS = {

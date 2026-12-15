@@ -27,6 +27,11 @@ VENDORS: dict[str, str] = {
     "ollama": "openai_compatible",
     "lmstudio": "openai_compatible",
     "vllm": "openai_compatible",
+    # Chinese vision models, all OpenAI-compatible endpoints.
+    "qwen": "openai_compatible",
+    "kimi": "openai_compatible",
+    "glm": "openai_compatible",
+    "doubao": "openai_compatible",
     "fake": "fake",
 }
 

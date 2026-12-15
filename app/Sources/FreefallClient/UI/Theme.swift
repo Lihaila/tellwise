@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Freefall design tokens. Every colour, font,
+/// Tellwise design tokens. Every colour, font,
 /// radius, spring and timing used by the overlay and the app comes from here.
 public enum Theme {
     /// Light/dark colour from two hex values (alpha optional).
@@ -13,10 +13,10 @@ public enum Theme {
     }
 
     public enum Palette {
-        public static let canopy = dynamic(0xFF6233, 0xFF7246)
-        public static let canopyHi = dynamic(0xFF8F61, 0xFF9C73)
-        public static let canopyDeep = dynamic(0xE34A1C, 0xF0582B)
-        public static let canopySoft = dynamic(0xFF6233, 0xFF7246, la: 0.12, da: 0.16)
+        public static let canopy = dynamic(0x6366F1, 0x818CF8)
+        public static let canopyHi = dynamic(0x8B93F9, 0xA5B4FC)
+        public static let canopyDeep = dynamic(0x2F5FE8, 0x5B7CF5)
+        public static let canopySoft = dynamic(0x6366F1, 0x818CF8, la: 0.12, da: 0.16)
         public static let sky = dynamic(0x5E9BFF, 0x7EAFFF)
         public static let hold = dynamic(0xF2A600, 0xFFBB2E)
         public static let holdDeep = dynamic(0xD48A00, 0xE8A010)
@@ -44,9 +44,9 @@ public enum Theme {
         public static func body(for s: BuddyState) -> LinearGradient {
             LinearGradient(colors: colors(for: s), startPoint: .topLeading, endPoint: .bottomTrailing)
         }
-        /// Altitude: high (cool) to horizon (warm), for onboarding art.
+        /// Backdrop for onboarding art and demos: a soft indigo-to-blue wash.
         public static let altitude = LinearGradient(
-            colors: [Color(nsColor: NSColor(hex: 0x8DB3EC)), Color(nsColor: NSColor(hex: 0xC9D3EA)), Color(nsColor: NSColor(hex: 0xF6C9A8)), Color(nsColor: NSColor(hex: 0xF4A27C))],
+            colors: [Color(nsColor: NSColor(hex: 0xC7CBFB)), Color(nsColor: NSColor(hex: 0xDCE0FD)), Color(nsColor: NSColor(hex: 0xE6EEFF)), Color(nsColor: NSColor(hex: 0xC9DAFD))],
             startPoint: .top, endPoint: .bottom)
     }
 
@@ -109,7 +109,7 @@ public enum Theme {
     }
 }
 
-/// What the Drop shows. One mapping from protocol labels, in one place.
+/// What the companion shows. One mapping from protocol labels, in one place.
 public enum BuddyState: String, CaseIterable, Sendable {
     case idle, listening, thinking, working, waiting, paused, error, done
 
