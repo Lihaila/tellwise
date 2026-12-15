@@ -190,11 +190,15 @@ struct PopoverView: View {
                             .background(Capsule().fill(state.live ? P.canopy : P.surfaceSunken))
                     }
                     Text(state.live ? (state.liveDetail ?? L("Listening and watching")) : L("Talk continuously without holding keys"))
-                        .font(T.caption).foregroundStyle(P.ink2).lineLimit(1)
+                        .font(T.caption).foregroundStyle(P.ink2)
+                        // Wraps rather than truncating (longer in German, French...).
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 Toggle("", isOn: Binding(get: { state.live }, set: { state.setLive($0) }))
-                    .toggleStyle(.switch).controlSize(.small).labelsHidden()
+                    // The app's own switch: the system one draws grey in a panel
+                    // that never becomes key, so "on" looked off.
+                    .toggleStyle(CanopySwitch()).labelsHidden()
                     .accessibilityLabel("Continuous voice")
             }
             if let err = state.liveError, !state.live {
