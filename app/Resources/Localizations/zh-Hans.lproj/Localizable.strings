@@ -186,3 +186,7 @@
 "This Mac only" = "仅这台 Mac";
 "Transcribe with" = "转写方式";
 "Turn on Speech Recognition for Tellwise in System Settings > Privacy & Security." = "请在“系统设置 > 隐私与安全性”中为 Tellwise 打开“语音识别”。";
+"Live needs a Gemini or OpenAI key. Add one in Settings > Models." = "实时模式需要 Gemini 或 OpenAI 密钥。请在“设置 > 模型”中添加。";
+"Needs a Gemini or OpenAI key" = "需要 Gemini 或 OpenAI 密钥";
+"Live could not start. Try again in a moment." = "实时模式无法启动，请稍后再试。";
+"Lost the connection to the brain. Press Retry." = "与大脑的连接已断开，请点“重试”。";

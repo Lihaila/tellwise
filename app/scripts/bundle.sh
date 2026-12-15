@@ -30,7 +30,11 @@ make_app() {
   cp "$BIN/$exe" "$app/Contents/MacOS/$name"
   cp "$plist" "$app/Contents/Info.plist"
   printf 'APPL????' > "$app/Contents/PkgInfo"
-  [ "$name" = Tellwise ] && cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+  if [ "$name" = Tellwise ]; then
+    # Layered icon (macOS 26 glass, dark and tinted) + AppIcon.icns for older macOS.
+    xcrun actool Resources/AppIcon.icon --compile "$app/Contents/Resources" --platform macosx \
+      --minimum-deployment-target 14.0 --app-icon AppIcon --output-partial-info-plist "$OUT/icon.plist" >/dev/null
+  fi
   [ "$name" = Tellwise ] && cp -R Resources/Localizations/*.lproj "$app/Contents/Resources/"
   if [ -n "$SIGN_ID" ]; then
     codesign --force --options runtime --timestamp --entitlements "$ents" --sign "$SIGN_ID" "$app"

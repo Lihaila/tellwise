@@ -186,3 +186,7 @@
 "This Mac only" = "Nur dieser Mac";
 "Transcribe with" = "Transkribieren mit";
 "Turn on Speech Recognition for Tellwise in System Settings > Privacy & Security." = "Aktiviere Spracherkennung für Tellwise unter Systemeinstellungen > Datenschutz & Sicherheit.";
+"Live needs a Gemini or OpenAI key. Add one in Settings > Models." = "Live braucht einen Gemini- oder OpenAI-Schlüssel. Füge ihn unter Einstellungen > Modelle hinzu.";
+"Needs a Gemini or OpenAI key" = "Braucht einen Gemini- oder OpenAI-Schlüssel";
+"Live could not start. Try again in a moment." = "Live konnte nicht starten. Versuche es gleich noch einmal.";
+"Lost the connection to the brain. Press Retry." = "Verbindung zum Gehirn verloren. Tippe auf Erneut versuchen.";

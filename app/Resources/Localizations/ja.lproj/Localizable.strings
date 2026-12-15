@@ -186,3 +186,7 @@
 "This Mac only" = "この Mac のみ";
 "Transcribe with" = "文字起こしの方法";
 "Turn on Speech Recognition for Tellwise in System Settings > Privacy & Security." = "「システム設定 > プライバシーとセキュリティ」で Tellwise の「音声認識」をオンにしてください。";
+"Live needs a Gemini or OpenAI key. Add one in Settings > Models." = "ライブには Gemini か OpenAI のキーが必要です。「設定 > モデル」で追加してください。";
+"Needs a Gemini or OpenAI key" = "Gemini か OpenAI のキーが必要";
+"Live could not start. Try again in a moment." = "ライブを開始できませんでした。少し待ってからお試しください。";
+"Lost the connection to the brain. Press Retry." = "ブレインとの接続が切れました。「再試行」を押してください。";

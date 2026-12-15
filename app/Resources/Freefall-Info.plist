@@ -24,6 +24,8 @@
 	<string>Tellwise</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.lihaila.tellwise</string>
 	<key>CFBundleInfoDictionaryVersion</key>

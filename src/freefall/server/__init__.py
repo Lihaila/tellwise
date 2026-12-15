@@ -9,6 +9,7 @@ from pathlib import Path
 from websockets.asyncio.server import serve as listen
 from websockets.exceptions import ConnectionClosed
 
+from ..providers.base import ProviderError
 from .dispatch import DryRunOnly
 from .session import Session
 
@@ -58,6 +59,7 @@ class Hub:
                     SyntaxError,
                     struct.error,
                     OSError,
+                    ProviderError,
                 ):
                     await s.emit(
                         "error",

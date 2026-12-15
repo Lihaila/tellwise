@@ -115,18 +115,17 @@ enum AppWindows {
 
 /// Menu-bar icon: Speech-bubble outline as a template image, plus a canopy dot while a task runs.
 enum StatusIcon {
+    /// Always a template image, so macOS tints it for a light or dark menu bar.
+    /// Busy: the bubble is filled and the pointer cut out of it.
     static func image(running: Bool) -> NSImage {
         let size = NSSize(width: 18, height: 18)
         let img = NSImage(size: size, flipped: true) { _ in
-            // Speech bubble with a pointer inside (the Tellwise mark).
             let bubble = NSBezierPath(roundedRect: NSRect(x: 1.5, y: 2.5, width: 15, height: 10.5), xRadius: 4, yRadius: 4)
             bubble.move(to: NSPoint(x: 4.2, y: 12.5))
             bubble.line(to: NSPoint(x: 3.4, y: 16.2))
             bubble.line(to: NSPoint(x: 7.6, y: 12.9))
             bubble.lineWidth = 1.3
             bubble.lineJoinStyle = .round
-            NSColor.black.setStroke()
-            bubble.stroke()
             let arrow = NSBezierPath()
             arrow.move(to: NSPoint(x: 8, y: 4.6))
             arrow.line(to: NSPoint(x: 8, y: 10.8))
@@ -136,15 +135,19 @@ enum StatusIcon {
             arrow.line(to: NSPoint(x: 10.7, y: 8.9))
             arrow.line(to: NSPoint(x: 12.8, y: 8.9))
             arrow.close()
-            NSColor.black.setFill()
-            arrow.fill()
+            NSColor.black.set()
             if running {
-                NSColor(srgbRed: 0.388, green: 0.4, blue: 0.945, alpha: 1).setFill()
-                NSBezierPath(ovalIn: NSRect(x: 13, y: 13, width: 4, height: 4)).fill()
+                bubble.fill()
+                NSGraphicsContext.current?.compositingOperation = .destinationOut
+                arrow.fill()
+                NSGraphicsContext.current?.compositingOperation = .sourceOver
+            } else {
+                bubble.stroke()
+                arrow.fill()
             }
             return true
         }
-        img.isTemplate = !running
+        img.isTemplate = true
         return img
     }
 }

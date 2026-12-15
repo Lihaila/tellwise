@@ -430,7 +430,14 @@ class Session:
         if self.live is not None or self.guard_tripped():
             return
         cfg = self.cfg
-        backend = make_backend(provider or cfg.live_provider, cfg, silence_ms=cfg.live_silence_ms)
+        spec = provider or cfg.live_provider
+        try:
+            backend = make_backend(spec, cfg, silence_ms=cfg.live_silence_ms)
+        except Exception as exc:  # e.g. no key: say so, keep the session
+            missing = "key" in str(exc).lower()
+            await self.emit("live.state", on=False, provider=spec,
+                            error="no_key" if missing else "cannot start the live session")
+            return
         grounder = None
         if cfg.grounder:
             try:

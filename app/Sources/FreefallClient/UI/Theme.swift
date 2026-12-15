@@ -13,24 +13,30 @@ public enum Theme {
         })
     }
 
+    /// macOS system colours, so Tellwise follows Light/Dark, the user's accent
+    /// colour and Increase Contrast like the rest of the OS. "canopy" is the accent.
     public enum Palette {
-        public static let canopy = dynamic(0x6366F1, 0x818CF8)
-        public static let canopyHi = dynamic(0x8B93F9, 0xA5B4FC)
-        public static let canopyDeep = dynamic(0x2F5FE8, 0x5B7CF5)
-        public static let canopySoft = dynamic(0x6366F1, 0x818CF8, la: 0.12, da: 0.16)
-        public static let sky = dynamic(0x5E9BFF, 0x7EAFFF)
-        public static let hold = dynamic(0xF2A600, 0xFFBB2E)
-        public static let holdDeep = dynamic(0xD48A00, 0xE8A010)
-        public static let cutaway = dynamic(0xE3365A, 0xFF5577)
-        public static let landed = dynamic(0x1FA971, 0x38C98B)
-        public static let ink = dynamic(0x15171C, 0xF3F4F7)
-        public static let ink2 = dynamic(0x5A606C, 0xA4A9B5)
-        public static let ink3 = dynamic(0x8C919C, 0x6D7380)
-        public static let hairline = dynamic(0x15171C, 0xFFFFFF, la: 0.10, da: 0.09)
-        public static let hairlineStrong = dynamic(0x15171C, 0xFFFFFF, la: 0.16, da: 0.16)
-        public static let surface = dynamic(0xFFFFFF, 0x1D1F26)
-        public static let surfaceSunken = dynamic(0xF2F3F5, 0x15171C)
-        public static let materialTint = dynamic(0xFFFFFF, 0x1E2028, la: 0.72, da: 0.78)
+        static func sys(_ c: NSColor) -> Color { Color(nsColor: c) }
+        static func accent(_ f: @escaping (NSColor) -> NSColor) -> Color {
+            Color(nsColor: NSColor(name: nil) { _ in f(NSColor.controlAccentColor) })
+        }
+        public static let canopy = sys(.controlAccentColor)
+        public static let canopyHi = accent { $0.blended(withFraction: 0.28, of: .white) ?? $0 }
+        public static let canopyDeep = accent { $0.blended(withFraction: 0.18, of: .black) ?? $0 }
+        public static let canopySoft = accent { $0.withAlphaComponent(0.14) }
+        public static let sky = sys(.systemBlue)
+        public static let hold = sys(.systemOrange)
+        public static let holdDeep = Color(nsColor: NSColor(name: nil) { _ in NSColor.systemOrange.blended(withFraction: 0.15, of: .black) ?? .systemOrange })
+        public static let cutaway = sys(.systemRed)
+        public static let landed = sys(.systemGreen)
+        public static let ink = sys(.labelColor)
+        public static let ink2 = sys(.secondaryLabelColor)
+        public static let ink3 = sys(.tertiaryLabelColor)
+        public static let hairline = sys(.separatorColor)
+        public static let hairlineStrong = sys(.tertiaryLabelColor)
+        public static let surface = sys(.controlBackgroundColor)
+        public static let surfaceSunken = sys(.quaternarySystemFill)
+        public static let materialTint = Color(nsColor: NSColor.windowBackgroundColor.withAlphaComponent(0.35))
         public static let stratos = Color(nsColor: NSColor(hex: 0x0E1222))
     }
 
@@ -45,9 +51,10 @@ public enum Theme {
         public static func body(for s: BuddyState) -> LinearGradient {
             LinearGradient(colors: colors(for: s), startPoint: .topLeading, endPoint: .bottomTrailing)
         }
-        /// Backdrop for onboarding art and demos: a soft indigo-to-blue wash.
+        /// Backdrop for onboarding art and demos: an accent-tinted wash over the
+        /// window background, so it suits Light and Dark.
         public static let altitude = LinearGradient(
-            colors: [Color(nsColor: NSColor(hex: 0xC7CBFB)), Color(nsColor: NSColor(hex: 0xDCE0FD)), Color(nsColor: NSColor(hex: 0xE6EEFF)), Color(nsColor: NSColor(hex: 0xC9DAFD))],
+            colors: [Palette.canopy.opacity(0.38), Palette.canopy.opacity(0.16), Palette.sky.opacity(0.10)],
             startPoint: .top, endPoint: .bottom)
     }
 

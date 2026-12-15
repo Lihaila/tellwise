@@ -224,12 +224,16 @@ final class AppState: ObservableObject {
             // A session we closed on purpose (reconnect, demo) reports late; ignore it.
             guard let self, let s, self.session === s else { return }
             self.status = .unreachable(why)
+            self.brainNote = L("Lost the connection to the brain. Press Retry.")
             self.failPending(why)
             if self.live { self.endLive(notify: false) }
         }
         s.events.liveState = { [weak self, weak s] l in
             guard let self, let s, self.session === s else { return }
-            self.liveDetail = l.error ?? l.provider.map { "\($0.split(separator: ":").last ?? "") · \(Int((l.fps ?? 1).rounded())) fps" }
+            if let e = l.error {
+                self.overlay.model.say(e == "no_key" ? Self.liveKeyHint : L("Live could not start. Try again in a moment."))
+            }
+            self.liveDetail = l.error.map { $0 == "no_key" ? L("Needs a Gemini or OpenAI key") : $0 } ?? l.provider.map { "\($0.split(separator: ":").last ?? "") · \(Int((l.fps ?? 1).rounded())) fps" }
             if !l.on && self.live { self.endLive(notify: false) }
         }
         s.events.say = { [weak self] text in self?.demoSaid = text }
@@ -297,9 +301,24 @@ final class AppState: ObservableObject {
 
     /// Live on: the mic streams continuously to the live model, which watches
     /// the screen and acts through the same safety gate and modes.
+    static let liveKeyHint = L("Live needs a Gemini or OpenAI key. Add one in Settings > Models.")
+
+    /// Live talks to a realtime model: Gemini Live or OpenAI Realtime, so it needs that key.
+    var liveKeyMissing: Bool {
+        let vendor = LiveProviders.forApp(liveProvider).split(separator: ":").first.map(String.init) ?? ""
+        let account = vendor.hasPrefix("gemini") ? "GEMINI_API_KEY" : "OPENAI_API_KEY"
+        return !KeychainStore.has(account: account)
+    }
+
     func setLive(_ on: Bool) {
         if on == live { return }
         if !on { endLive(notify: true); return }
+        if liveKeyMissing {
+            overlay.model.say(Self.liveKeyHint)
+            liveDetail = L("Needs a Gemini or OpenAI key")
+            objectWillChange.send()
+            return
+        }
         if listening { stopListening() }
         mic.onLevel = { [weak self] lv in DispatchQueue.main.async { self?.overlay.model.setMicLevel(lv) } }
         mic.onChunk = { [weak self] c in
