@@ -1,5 +1,6 @@
 import AppKit
 import Carbon
+import Combine
 import FreefallClient
 import FreefallCore
 import SwiftUI
@@ -18,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     let popover = NSPopover()
     var windows: [String: NSWindow] = [:]
     var hotkey: Hotkey?
+    var talkKeyObserver: AnyCancellable?
     var labelObserver: Any?
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -41,9 +43,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             self?.statusItem?.button?.setAccessibilityLabel(s == .idle ? "Tellwise" : L("Tellwise, \(s.word)"))
         }
 
-        hotkey = Hotkey(keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey),
-                        down: { [weak self] in self?.state.startListening() },
-                        up: { [weak self] in self?.state.stopListening() })
+        talkKeyObserver = state.$talkKey.sink { [weak self] key in
+            guard let self else { return }
+            self.hotkey = nil  // unregister the old chord first
+            self.hotkey = Hotkey(keyCode: UInt32(kVK_Space), modifiers: key.carbonModifiers,
+                                 down: { [weak self] in self?.state.startListening() },
+                                 up: { [weak self] in self?.state.stopListening() })
+        }
         if !state.onboarded { show("onboarding") } else { state.connect() }
     }
 

@@ -49,7 +49,6 @@
 "Format" = "Formato";
 "Hi. I'm here when you need me." = "Hola. Aquí estoy cuando me necesites.";
 "History" = "Historial";
-"Hold the two keys and say hello. Let go when you are done." = "Mantén pulsadas las dos teclas y saluda. Suéltalas cuando termines.";
 "Input mode" = "Modo de entrada";
 "Key" = "Clave";
 "Keys" = "Teclas";
@@ -175,13 +174,11 @@
 "Didn't catch that" = "No te he entendido";
 "Find the most obvious button on screen and say what it does. Dry run: do not change anything." = "Busca el botón más evidente de la pantalla y di para qué sirve. Simulacro: no cambies nada.";
 "Language not available on this Mac" = "Idioma no disponible en este Mac";
-"Language on this Mac" = "Idioma en este Mac";
 "Now: this Mac. Your voice is turned into text on the Mac and never leaves it." = "Ahora: este Mac. Tu voz se convierte en texto en el Mac y no sale de él.";
 "Now: your model provider. Voice is transcribed by the cloud service you have a key for, in whatever language you speak." = "Ahora: tu proveedor de modelos. La voz la transcribe el servicio en la nube del que tienes clave, en el idioma que hables.";
 "Pick another voice language in Settings > Voice." = "Elige otro idioma de voz en Ajustes > Voz.";
 "Same as the Mac" = "Igual que el Mac";
 "Speech recognition is off" = "El reconocimiento de voz está desactivado";
-"Speech recognition on this Mac needs to know the language you speak. Local models always use it, so audio stays on the Mac." = "El reconocimiento de voz en este Mac necesita saber qué idioma hablas. Los modelos locales siempre lo usan, así el audio no sale del Mac.";
 "Speech to text" = "Voz a texto";
 "This Mac only" = "Solo este Mac";
 "Transcribe with" = "Transcribir con";
@@ -190,3 +187,10 @@
 "Needs a Gemini or OpenAI key" = "Necesita una clave de Gemini u OpenAI";
 "Live could not start. Try again in a moment." = "No se pudo iniciar el modo en vivo. Inténtalo de nuevo en un momento.";
 "Lost the connection to the brain. Press Retry." = "Se perdió la conexión con el cerebro. Pulsa Reintentar.";
+"(used by macOS)" = "(usado por macOS)";
+"Add the language in System Settings > Keyboard > Dictation, or pick another in Settings > Voice." = "Añade el idioma en Ajustes del Sistema > Teclado > Dictado, o elige otro en Ajustes > Voz.";
+"Apple speech recognition needs to know the language you speak. To run a language offline, add it in System Settings > Keyboard > Dictation." = "El reconocimiento de voz de Apple necesita saber qué idioma hablas. Para usar un idioma sin conexión, añádelo en Ajustes del Sistema > Teclado > Dictado.";
+"Hold the keys below and say hello. Let go when you are done." = "Mantén pulsadas las teclas de abajo y saluda. Suéltalas cuando termines.";
+"Language you speak" = "Idioma que hablas";
+"Now: Apple speech recognition. This language is not installed for offline use, so Apple's service transcribes it; no key needed." = "Ahora: reconocimiento de voz de Apple. Este idioma no está instalado para uso sin conexión, así que lo transcribe el servicio de Apple; no hace falta clave.";
+"Now: this Mac only. Audio never leaves the Mac. Languages not installed for offline dictation are not available." = "Ahora: solo este Mac. El audio nunca sale del Mac. Los idiomas no instalados para dictado sin conexión no están disponibles.";

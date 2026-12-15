@@ -95,7 +95,7 @@ struct PopoverView: View {
                 .foregroundStyle(P.ink)
                 .focused($askFocused)
                 .onSubmit { state.ask(state.draft) }
-            Keycap(text: "⌃Space")
+            Keycap(text: state.talkKey.label)
         }
         .padding(.leading, 6)
         .padding(.trailing, 8)

@@ -49,7 +49,6 @@
 "Format" = "形式";
 "Hi. I'm here when you need me." = "こんにちは。必要なときはいつでもどうぞ。";
 "History" = "履歴";
-"Hold the two keys and say hello. Let go when you are done." = "2 つのキーを押したまま「こんにちは」と話し、終わったら離してください。";
 "Input mode" = "入力モード";
 "Key" = "キー";
 "Keys" = "キー操作";
@@ -175,13 +174,11 @@
 "Didn't catch that" = "聞き取れませんでした";
 "Find the most obvious button on screen and say what it does. Dry run: do not change anything." = "画面でいちばん目立つボタンを見つけて、その役割を教えて。ドライラン：何も変更しないこと。";
 "Language not available on this Mac" = "この言語はこの Mac で使えません";
-"Language on this Mac" = "この Mac での認識言語";
 "Now: this Mac. Your voice is turned into text on the Mac and never leaves it." = "現在：この Mac。音声は Mac 上で文字に変換され、外部には送られません。";
 "Now: your model provider. Voice is transcribed by the cloud service you have a key for, in whatever language you speak." = "現在：モデルのプロバイダ。キーのあるクラウドサービスが、話した言語のまま文字に起こします。";
 "Pick another voice language in Settings > Voice." = "「設定 > 音声」で別の言語を選んでください。";
 "Same as the Mac" = "Mac と同じ";
 "Speech recognition is off" = "音声認識がオフです";
-"Speech recognition on this Mac needs to know the language you speak. Local models always use it, so audio stays on the Mac." = "この Mac での音声認識には話す言語の指定が必要です。ローカルモデルでは常にこれを使い、音声は Mac の外に出ません。";
 "Speech to text" = "音声の文字起こし";
 "This Mac only" = "この Mac のみ";
 "Transcribe with" = "文字起こしの方法";
@@ -190,3 +187,10 @@
 "Needs a Gemini or OpenAI key" = "Gemini か OpenAI のキーが必要";
 "Live could not start. Try again in a moment." = "ライブを開始できませんでした。少し待ってからお試しください。";
 "Lost the connection to the brain. Press Retry." = "ブレインとの接続が切れました。「再試行」を押してください。";
+"(used by macOS)" = "（macOS が使用中）";
+"Add the language in System Settings > Keyboard > Dictation, or pick another in Settings > Voice." = "「システム設定 > キーボード > 音声入力」で言語を追加するか、「設定 > 音声」で別の言語を選んでください。";
+"Apple speech recognition needs to know the language you speak. To run a language offline, add it in System Settings > Keyboard > Dictation." = "Apple の音声認識には話す言語の指定が必要です。オフラインで使うには「システム設定 > キーボード > 音声入力」で言語を追加してください。";
+"Hold the keys below and say hello. Let go when you are done." = "下のキーを押したまま「こんにちは」と話し、終わったら離してください。";
+"Language you speak" = "話す言語";
+"Now: Apple speech recognition. This language is not installed for offline use, so Apple's service transcribes it; no key needed." = "現在：Apple の音声認識。この言語はオフライン用にインストールされていないため、Apple のサービスが文字に起こします。キーは不要です。";
+"Now: this Mac only. Audio never leaves the Mac. Languages not installed for offline dictation are not available." = "現在：この Mac のみ。音声は Mac の外に出ません。オフライン音声入力が入っていない言語は使えません。";

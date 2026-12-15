@@ -2,10 +2,11 @@ import AVFoundation
 import FreefallCore
 import Speech
 
-/// Push-to-talk speech to text on this Mac (Apple's on-device recognizer), for
-/// people without a cloud transcriber key, e.g. local models only. Audio never
-/// leaves the Mac. Apple's recognizer needs the language up front: the voice
-/// language from Settings, else the Mac's first preferred language.
+/// Push-to-talk speech to text with Apple's recognizer, for people without a
+/// cloud transcriber key, e.g. local models only. It runs on the Mac when the
+/// language is installed for offline dictation; otherwise, unless `offlineOnly`,
+/// Apple's speech service does it (no key needed). Apple's recognizer needs the
+/// language up front: the voice language from Settings, else the Mac's language.
 public final class LocalTranscriber {
     public enum Failure: Error, Equatable {
         case notAuthorized, unsupportedLanguage(String), nothingHeard
@@ -18,15 +19,19 @@ public final class LocalTranscriber {
     var latest = ""
     var early: Result<String, Failure>?  // finished before end() was called
 
-    public init(localeID: String?) {
+    let offlineOnly: Bool
+    /// True when this session runs on the Mac (false: Apple's speech service).
+    public private(set) var onDevice = true
+
+    public init(localeID: String?, offlineOnly: Bool = false) {
+        self.offlineOnly = offlineOnly
         let id = (localeID?.isEmpty == false ? localeID : nil) ?? Locale.preferredLanguages.first ?? "en-US"
         recognizer = SFSpeechRecognizer(locale: Locale(identifier: id)) ?? SFSpeechRecognizer()
     }
 
-    /// Locales the recognizer can run fully on this Mac, for the Settings picker.
-    public static func onDeviceLocales() -> [Locale] {
+    /// Locales the recognizer supports (offline or through Apple's service), for the Settings picker.
+    public static func supportedLocales() -> [Locale] {
         SFSpeechRecognizer.supportedLocales()
-            .filter { SFSpeechRecognizer(locale: $0)?.supportsOnDeviceRecognition == true }
             .sorted { ($0.localizedString(forIdentifier: $0.identifier) ?? $0.identifier)
                 < ($1.localizedString(forIdentifier: $1.identifier) ?? $1.identifier) }
     }
@@ -40,13 +45,19 @@ public final class LocalTranscriber {
         }
     }
 
-    /// Begin a session. Fails at once if the language cannot run on device.
+    /// Whether the chosen language runs offline on this Mac.
+    public var languageIsOffline: Bool { recognizer?.supportsOnDeviceRecognition == true }
+
+    /// Begin a session. Fails at once if the language is not available
+    /// (offline-only and not installed for dictation, or the service is unreachable).
     public func start() throws {
-        guard let recognizer, recognizer.supportsOnDeviceRecognition else {
-            throw Failure.unsupportedLanguage(recognizer?.locale.identifier ?? "?")
+        guard let recognizer else { throw Failure.unsupportedLanguage("?") }
+        onDevice = recognizer.supportsOnDeviceRecognition
+        guard onDevice || (!offlineOnly && recognizer.isAvailable) else {
+            throw Failure.unsupportedLanguage(recognizer.locale.identifier)
         }
         let r = SFSpeechAudioBufferRecognitionRequest()
-        r.requiresOnDeviceRecognition = true
+        r.requiresOnDeviceRecognition = onDevice
         r.shouldReportPartialResults = true
         r.addsPunctuation = true
         request = r

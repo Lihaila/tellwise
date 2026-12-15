@@ -106,7 +106,7 @@ struct OnboardingView: View {
             return Copy(title: "Try a dry run", body: "Tellwise looks at your screen and plans its steps. Dry run: it draws where it would act and clicks nothing.",
                         pane: "", waiting: "")
         case .sayHi:
-            return Copy(title: "Say hi", body: "Hold the two keys and say hello. Let go when you are done.", pane: "", waiting: "")
+            return Copy(title: "Say hi", body: "Hold the keys below and say hello. Let go when you are done.", pane: "", waiting: "")
         }
     }
 
@@ -121,8 +121,10 @@ struct OnboardingView: View {
             tryIt
         } else if page == .sayHi {
             HStack(spacing: 8) {
-                keycap("control", "⌃", lit: state.listening)
-                Text("+").font(T.body).foregroundStyle(P.ink3)
+                ForEach(state.talkKey.caps, id: \.0) { cap in
+                    keycap(cap.0, cap.1, lit: state.listening)
+                    Text("+").font(T.body).foregroundStyle(P.ink3)
+                }
                 keycap(nil, "space", lit: state.listening, wide: true)
             }
             .padding(.bottom, 16)

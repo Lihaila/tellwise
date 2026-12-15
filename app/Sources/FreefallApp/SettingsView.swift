@@ -221,7 +221,11 @@ struct SettingsView: View {
     var shortcuts: some View {
         Form {
             Section(header: FormHeader("Keys")) {
-                LabeledContent("Push to talk") { Keycap(text: "⌃Space") }
+                Picker("Push to talk", selection: $state.talkKey) {
+                    ForEach(TalkKey.allCases) { k in
+                        Text(k.takenBySystem ? "\(k.label) " + L("(used by macOS)") : k.label).tag(k)
+                    }
+                }
                 LabeledContent("Stop everything") { Keycap(text: "Esc Esc") }
                 LabeledContent("Confirm / cancel") { HStack { Keycap(text: "Return"); Keycap(text: "Esc") } }
             }
@@ -240,17 +244,21 @@ struct SettingsView: View {
                     Text("Automatic").tag("auto")
                     Text("This Mac only").tag("mac")
                 }
-                Text(state.usesLocalVoice
+                Text(!state.usesLocalVoice
+                     ? "Now: your model provider. Voice is transcribed by the cloud service you have a key for, in whatever language you speak."
+                     : state.voiceEngine == "mac"
+                     ? "Now: this Mac only. Audio never leaves the Mac. Languages not installed for offline dictation are not available."
+                     : LocalTranscriber(localeID: state.voiceLocale).languageIsOffline
                      ? "Now: this Mac. Your voice is turned into text on the Mac and never leaves it."
-                     : "Now: your model provider. Voice is transcribed by the cloud service you have a key for, in whatever language you speak.")
+                     : "Now: Apple speech recognition. This language is not installed for offline use, so Apple's service transcribes it; no key needed.")
                     .font(T.callout).foregroundStyle(P.ink2)
-                Picker("Language on this Mac", selection: $state.voiceLocale) {
+                Picker("Language you speak", selection: $state.voiceLocale) {
                     Text("Same as the Mac").tag("")
-                    ForEach(LocalTranscriber.onDeviceLocales(), id: \.identifier) { loc in
+                    ForEach(LocalTranscriber.supportedLocales(), id: \.identifier) { loc in
                         Text(Locale.current.localizedString(forIdentifier: loc.identifier) ?? loc.identifier).tag(loc.identifier)
                     }
                 }
-                Text("Speech recognition on this Mac needs to know the language you speak. Local models always use it, so audio stays on the Mac.")
+                Text("Apple speech recognition needs to know the language you speak. To run a language offline, add it in System Settings > Keyboard > Dictation.")
                     .font(T.callout).foregroundStyle(P.ink2)
             }
         }

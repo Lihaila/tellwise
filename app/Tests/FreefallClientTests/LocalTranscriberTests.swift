@@ -13,3 +13,12 @@ struct LocalTranscriberTests {
         #expect(LocalTranscriber.buffer(Data()) == nil)
     }
 }
+
+struct SpeechBubbleTimingTests {
+    @Test func aFrameClockBehindTheBubbleShowsNothingInsteadOfCrashing() {
+        let b = BuddyModel.Bubble(text: "Live needs a Gemini or OpenAI key.", style: .say, start: 100)
+        #expect(b.visible(at: 99.98) == 0)  // the frame time can trail `start`
+        #expect(b.visible(at: 100 + 10) == b.text.count)
+        #expect(String(b.text.prefix(b.visible(at: 99.5))).isEmpty)
+    }
+}

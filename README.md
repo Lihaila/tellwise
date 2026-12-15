@@ -21,10 +21,10 @@ The app UI is in English, 简体中文, 繁體中文, 日本語, 한국어, Espa
 
 ## Voice
 
-Hold ⌃Space and speak in any language; the model answers in the language you used. Speech to text is picked for you:
+Hold the talk key (⌃Space, or ⌃⇧Space where macOS uses ⌃Space to switch input sources; change it in Settings > Shortcuts) and speak in any language; the model answers in the language you used. Speech to text is picked for you:
 
 - **Your provider's transcriber** when you have a key for one: Qwen (`qwen3-asr-flash`), OpenAI (`gpt-4o-mini-transcribe`), Gemini or GLM (`glm-asr-2512`). The planner's own vendor comes first; other models (Kimi, Doubao, DeepSeek, Anthropic) borrow any of these keys. These detect the language you speak.
-- **This Mac** (Apple's on-device speech recognition) with a local model, with no transcriber key, or when you choose *This Mac only* in Settings > Voice. Audio never leaves the Mac. It needs the language up front: the Mac's language, or the one you pick in Settings > Voice.
+- **Apple speech recognition** with a local model or no transcriber key: offline on the Mac when the language is installed for dictation, otherwise Apple's speech service (no key). *This Mac only* in Settings > Voice keeps it strictly offline. It needs the language up front: the Mac's language, or the one you pick in Settings > Voice.
 
 ## Standalone app (no Python setup)
 

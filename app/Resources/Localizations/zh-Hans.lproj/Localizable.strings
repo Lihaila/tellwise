@@ -49,7 +49,6 @@
 "Format" = "格式";
 "Hi. I'm here when you need me." = "嗨，需要我的时候我就在。";
 "History" = "历史记录";
-"Hold the two keys and say hello. Let go when you are done." = "按住这两个键说声你好，说完松开。";
 "Input mode" = "输入模式";
 "Key" = "密钥";
 "Keys" = "按键";
@@ -175,13 +174,11 @@
 "Didn't catch that" = "没听清";
 "Find the most obvious button on screen and say what it does. Dry run: do not change anything." = "找出屏幕上最显眼的按钮，说说它的作用。演练：不要改动任何东西。";
 "Language not available on this Mac" = "这台 Mac 不支持该语言";
-"Language on this Mac" = "本机识别语言";
 "Now: this Mac. Your voice is turned into text on the Mac and never leaves it." = "当前：这台 Mac。你的语音在 Mac 上转成文字，不会离开这台电脑。";
 "Now: your model provider. Voice is transcribed by the cloud service you have a key for, in whatever language you speak." = "当前：你的模型服务商。语音由你有密钥的云服务转写，说什么语言都可以。";
 "Pick another voice language in Settings > Voice." = "请在“设置 > 语音”中换一种语音语言。";
 "Same as the Mac" = "与 Mac 相同";
 "Speech recognition is off" = "语音识别已关闭";
-"Speech recognition on this Mac needs to know the language you speak. Local models always use it, so audio stays on the Mac." = "这台 Mac 上的语音识别需要知道你说的语言。本地模型始终使用它，音频不会离开 Mac。";
 "Speech to text" = "语音转文字";
 "This Mac only" = "仅这台 Mac";
 "Transcribe with" = "转写方式";
@@ -190,3 +187,10 @@
 "Needs a Gemini or OpenAI key" = "需要 Gemini 或 OpenAI 密钥";
 "Live could not start. Try again in a moment." = "实时模式无法启动，请稍后再试。";
 "Lost the connection to the brain. Press Retry." = "与大脑的连接已断开，请点“重试”。";
+"(used by macOS)" = "（macOS 已占用）";
+"Add the language in System Settings > Keyboard > Dictation, or pick another in Settings > Voice." = "请在“系统设置 > 键盘 > 听写”中添加该语言，或在“设置 > 语音”中换一种。";
+"Apple speech recognition needs to know the language you speak. To run a language offline, add it in System Settings > Keyboard > Dictation." = "Apple 语音识别需要知道你说的语言。要离线识别某种语言，请在“系统设置 > 键盘 > 听写”中添加它。";
+"Hold the keys below and say hello. Let go when you are done." = "按住下面的键说声你好，说完松开。";
+"Language you speak" = "你说的语言";
+"Now: Apple speech recognition. This language is not installed for offline use, so Apple's service transcribes it; no key needed." = "当前：Apple 语音识别。该语言未安装离线版本，由 Apple 的服务转写，无需密钥。";
+"Now: this Mac only. Audio never leaves the Mac. Languages not installed for offline dictation are not available." = "当前：仅这台 Mac。音频不会离开 Mac。未安装离线听写的语言无法使用。";

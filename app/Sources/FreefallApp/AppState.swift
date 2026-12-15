@@ -67,6 +67,7 @@ final class AppState: ObservableObject {
     @Published var voiceEngine: String { didSet { defaults.set(voiceEngine, forKey: "voiceEngine") } }
     /// Locale for on-device recognition; empty means the Mac's language.
     @Published var voiceLocale: String { didSet { defaults.set(voiceLocale, forKey: "voiceLocale") } }
+    @Published var talkKey: TalkKey { didSet { defaults.set(talkKey.rawValue, forKey: "talkKey") } }
     var localVoice: LocalTranscriber?
 
     @Published var status: ConnectionStatus = .off
@@ -112,6 +113,7 @@ final class AppState: ObservableObject {
         autoStartBrain = d.object(forKey: "autoStartBrain") as? Bool ?? true
         voiceEngine = d.string(forKey: "voiceEngine") ?? "auto"
         voiceLocale = d.string(forKey: "voiceLocale") ?? ""
+        talkKey = d.string(forKey: "talkKey").flatMap(TalkKey.init(rawValue:)) ?? TalkKey.preferred
         tasks = HistoryStore.load()
     }
 
@@ -346,7 +348,7 @@ final class AppState: ObservableObject {
         overlay.model.set(state: .idle)
     }
 
-    /// Push to talk: hold ⌃Space. In Live mode the mic is already open.
+    /// Push to talk: hold the talk key (Settings > Shortcuts). In Live mode the mic is already open.
     func startListening() {
         guard !listening, !live else { return }
         if usesLocalVoice { startLocalListening(); return }
@@ -381,10 +383,12 @@ final class AppState: ObservableObject {
         }
         if session == nil || status != .connected { connect() }
         session?.resumeInput()
-        let t = LocalTranscriber(localeID: voiceLocale)
+        let t = LocalTranscriber(localeID: voiceLocale, offlineOnly: voiceEngine == "mac")
         do { try t.start() } catch {
             overlay.model.showError(L("Language not available on this Mac"))
-            overlay.model.say(L("Pick another voice language in Settings > Voice."))
+            overlay.model.say(voiceEngine == "mac"
+                ? L("Add the language in System Settings > Keyboard > Dictation, or pick another in Settings > Voice.")
+                : L("Pick another voice language in Settings > Voice."))
             return
         }
         localVoice = t
