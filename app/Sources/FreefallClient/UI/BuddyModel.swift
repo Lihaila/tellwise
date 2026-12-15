@@ -112,7 +112,8 @@ public final class BuddyModel: ObservableObject {
 
     public func setLabel(_ label: String, detail: String? = nil) {
         let s = BuddyState(label: label)
-        set(state: s, text: s == .working ? String((detail ?? label).prefix(28)) : (s == .idle ? "" : label))
+        let word = L(dynamic: label)  // the brain sends English state words
+        set(state: s, text: s == .working ? String((detail ?? word).prefix(28)) : (s == .idle ? "" : word))
     }
 
     public func set(state s: BuddyState, text: String? = nil) {

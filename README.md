@@ -17,7 +17,7 @@
 
 ## Languages
 
-The app UI is in English, 简体中文, 繁體中文, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский and Italiano. It follows the macOS language, or the per-app language in System Settings > General > Language & Region. Strings live in `app/Resources/Localizations/<lang>.lproj/`; the keys are the English text. Task steps and replies written by the model are not translated yet.
+The app UI is in English, 简体中文, 繁體中文, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский and Italiano. It follows the macOS language, or the per-app language in System Settings > General > Language & Region. Strings live in `app/Resources/Localizations/<lang>.lproj/`; the keys are the English text. The model replies in the language of your request, spoken or typed.
 
 ## Standalone app (no Python setup)
 
