@@ -9,7 +9,7 @@ import SwiftUI
 // utility around it (popover, onboarding, settings, history).
 //
 //   Tellwise.app                      normal launch
-//   FreefallApp --shot popover|onboarding|settings|history [--theme light|dark] [--frame-file PATH]
+//   FreefallApp --shot popover|onboarding|settings|history [--theme light|dark] [--live] [--icon PATH] [--frame-file PATH]
 //                                     render one window with sample data for screenshots
 //                                     (no brain connection, no microphone, no prompts)
 

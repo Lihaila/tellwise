@@ -15,6 +15,13 @@ enum Shots {
             app.appearance = NSAppearance(named: argv[i + 1] == "dark" ? .darkAqua : .aqua)
         }
         let state = sample()
+        // --live: show Continuous voice switched on (only the flag; no audio starts).
+        if argv.contains("--live") { state.live = true }
+        // A bare debug binary has no bundle icon (the header shows a folder):
+        // --icon PATH sets the one the windows draw.
+        if let i = argv.firstIndex(of: "--icon"), i + 1 < argv.count, let icon = NSImage(contentsOfFile: argv[i + 1]) {
+            app.applicationIconImage = icon
+        }
         let w: NSWindow
         switch name {
         case "popover":
